@@ -1,0 +1,41 @@
+name: exact-sha validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,wasm-pack
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: ./scripts/validate.sh
+      - name: Upload SHA-keyed evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: idea-orchard-evidence-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30

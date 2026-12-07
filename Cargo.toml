@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/orchard-core", "crates/orchard-wasm"]
+members = ["crates/orchard-core", "crates/orchard-wasm", "vendor/bmssp"]
 resolver = "2"
 
 [workspace.package]
@@ -14,7 +14,7 @@ repository = "https://github.com/nicholas-ruest/idea-orchard"
 automerge = { version = "=0.12.0", features = ["wasm"] }
 base64 = "=0.22.1"
 blake3 = "=1.8.9"
-bmssp-rust = { version = "=0.1.0", git = "https://github.com/ruvnet/bmssp.git", rev = "7008b461feae307dff1b240107f38a7ed8419f6c", default-features = false }
+bmssp-rust = { version = "=0.1.0", path = "vendor/bmssp", default-features = false }
 getrandom = { version = "=0.2.17", features = ["js"] }
 js-sys = "=0.3.77"
 petgraph = "=0.8.3"

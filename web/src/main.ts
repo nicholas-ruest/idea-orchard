@@ -1,6 +1,8 @@
 import "./style.css";
-import init, { mutate_snapshot, restore_bundle, seed_bundle } from "./wasm/orchard_wasm.js";
+import init, { contract_version, mutate_snapshot, restore_bundle, seed_bundle } from "./wasm/orchard_wasm.js";
+import { CONTRACT_VERSION } from "./types";
 import type { Analysis, Bundle, Project, VisualNode } from "./types";
+import { shorten } from "./presentation";
 
 const STORAGE_KEY = "idea-orchard.snapshot.v1";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -15,6 +17,7 @@ void start();
 async function start(): Promise<void> {
   try {
     await init();
+    if (contract_version() !== CONTRACT_VERSION) throw new Error("Rust/TypeScript contract drift detected.");
     const stored = localStorage.getItem(STORAGE_KEY);
     bundle = parseBundle(stored === null ? seed_bundle() : restore_bundle(stored));
     persistAndRender();
@@ -395,8 +398,4 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   const node = document.createElement(tag);
   node.className = className;
   return node;
-}
-
-function shorten(value: string, limit: number): string {
-  return value.length <= limit ? value : `${value.slice(0, limit - 1)}…`;
 }

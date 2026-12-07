@@ -1,3 +1,5 @@
+export const CONTRACT_VERSION = "idea-orchard.v1" as const;
+
 export interface Idea {
   id: string;
   title: string;
