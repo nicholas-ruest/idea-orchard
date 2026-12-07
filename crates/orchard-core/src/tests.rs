@@ -93,6 +93,63 @@ fn automerge_merges_independent_fields_and_rejects_garbage() {
 }
 
 #[test]
+fn product_history_is_structured_and_replay_is_deterministic() {
+    let original = snapshot(&seed_project()).expect("snapshot");
+    let command = Command::SelectIdea {
+        idea_id: "idea-chef-radio".to_owned(),
+    };
+    let first = mutate(&original, command.clone()).expect("first replay");
+    let second = mutate(&original, command).expect("second replay");
+    assert_eq!(first.snapshot, second.snapshot);
+    assert_eq!(first.project.history, second.project.history);
+    assert_eq!(
+        first.project.history.last().expect("history").action,
+        "select-idea"
+    );
+
+    let bytes = BASE64.decode(first.snapshot).expect("decode");
+    let doc = AutoCommit::load(&bytes).expect("automerge document");
+    let (_, history_id) = doc
+        .get(ROOT, "history")
+        .expect("history read")
+        .expect("structured history");
+    assert_eq!(doc.length(&history_id), first.project.history.len());
+}
+
+#[test]
+fn renewal_route_crosses_multiple_typed_topology_nodes() {
+    let analysis = analyze(&seed_project()).expect("analysis");
+    assert!(analysis.renewal_path.len() >= 4);
+    assert!(analysis
+        .renewal_path
+        .iter()
+        .any(|node| node.starts_with("category:")));
+    assert!(analysis.renewal_cost.is_some());
+}
+
+#[test]
+fn invalid_topology_and_tampered_source_hash_are_rejected_then_recoverable() {
+    let mut project = seed_project();
+    project.sources[0].category = "social".to_owned();
+    project.sources[0].content_hash = crate::source_content_hash(&project.sources[0]);
+    assert!(validate(&project).is_err());
+    project.sources[0].category = "customer".to_owned();
+    project.sources[0].content_hash = crate::source_content_hash(&project.sources[0]);
+    assert!(validate(&project).is_ok());
+    project.sources[0].label.push('!');
+    assert!(validate(&project).is_err());
+}
+
+#[test]
+fn valid_empty_orchard_is_intentionally_impossible() {
+    let mut project = seed_project();
+    project.ideas.clear();
+    assert!(
+        matches!(validate(&project), Err(OrchardError::Invalid(message)) if message.contains("ideas must contain"))
+    );
+}
+
+#[test]
 fn blake3_receipt_detects_payload_change() {
     assert_ne!(blake3::hash(b"orchard"), blake3::hash(b"orchards"));
 }

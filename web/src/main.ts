@@ -49,7 +49,7 @@ function render(): void {
   const side = element("aside", "side-panel");
   side.append(plantForm(bundle.project), ideaList(bundle.project));
   workspace.append(orchardPanel, side);
-  shell.append(workspace, renewalCard(bundle), provenance(bundle.analysis), footer());
+  shell.append(workspace, renewalCard(bundle), provenance(bundle), footer());
   app.append(shell);
 }
 
@@ -75,6 +75,7 @@ function hero(): HTMLElement {
   body.textContent = bundle.analysis.summary;
   copy.append(eyebrow, title, body);
   const badge = element("div", bundle.analysis.renewalRequired ? "health-badge warning" : "health-badge healthy");
+  badge.tabIndex = -1;
   badge.textContent = bundle.analysis.renewalRequired ? "Breadth needs renewal" : "Canopy is varied";
   section.append(copy, badge);
   return section;
@@ -157,6 +158,7 @@ function svgNode(node: VisualNode): SVGGElement {
   group.setAttribute("role", "button");
   group.setAttribute("tabindex", "0");
   group.setAttribute("aria-label", `${node.nodeType}: ${node.label}`);
+  group.dataset.nodeId = node.id;
   if (node.nodeType === "idea") {
     const crown = document.createElementNS(SVG_NS, "circle");
     crown.setAttribute("r", node.selected ? "34" : "29");
@@ -169,7 +171,7 @@ function svgNode(node: VisualNode): SVGGElement {
         void runCommand({ type: "selectIdea", ideaId: node.id });
       }
     });
-  } else {
+  } else if (node.nodeType === "source") {
     const root = document.createElementNS(SVG_NS, "rect");
     root.setAttribute("x", "-10");
     root.setAttribute("y", "-10");
@@ -177,6 +179,10 @@ function svgNode(node: VisualNode): SVGGElement {
     root.setAttribute("height", "20");
     root.setAttribute("rx", "4");
     group.append(root);
+  } else {
+    const reservoir = document.createElementNS(SVG_NS, "path");
+    reservoir.setAttribute("d", "M -18 8 Q 0 -16 18 8 Z");
+    group.append(reservoir);
   }
   const label = document.createElementNS(SVG_NS, "text");
   label.setAttribute("y", node.nodeType === "idea" ? "48" : "30");
@@ -254,27 +260,46 @@ function renewalCard(value: Bundle): HTMLElement {
   const target = value.project.sources.find((source) => source.id === value.analysis.renewalTarget);
   heading.textContent = target === undefined ? "Add a new source reservoir" : `Reach beyond the current roots via ${target.label}`;
   const text = document.createElement("p");
-  text.textContent = "The route favors a source category the selected idea has not seen. It is a creative prompt, not proof of novelty or market demand.";
-  copy.append(eyebrow, heading, text);
+  text.textContent = `BMSSP crosses typed reservoirs and source nodes at a total authored cost of ${value.analysis.renewalCost ?? "—"}. It is a creative prompt, not proof of novelty or market demand.`;
+  const useRoute = actionButton("Use this route", () => useRenewalRoute(value));
+  useRoute.className = "primary-button route-action";
+  copy.append(eyebrow, heading, text, useRoute);
   const route = element("ol", "route");
   for (const id of value.analysis.renewalPath) {
     const item = document.createElement("li");
-    item.textContent = value.project.sources.find((source) => source.id === id)?.label ?? id;
+    item.textContent = value.project.sources.find((source) => source.id === id)?.label ?? id.replace("category:", "");
     route.append(item);
   }
   section.append(copy, route);
   return section;
 }
 
-function provenance(analysis: Analysis): HTMLElement {
+function provenance(value: Bundle): HTMLElement {
   const section = element("section", "provenance");
   const heading = document.createElement("h2");
   heading.textContent = "Local receipt";
   const text = document.createElement("p");
   text.textContent = "This BLAKE3 identity binds the accepted project and its measured canopy. Nothing leaves this browser.";
   const code = document.createElement("code");
-  code.textContent = analysis.receipt;
-  section.append(heading, text, code);
+  code.textContent = value.analysis.receipt;
+  const sourceHashes = document.createElement("details");
+  const sourceSummary = document.createElement("summary");
+  sourceSummary.textContent = "Source content hashes";
+  sourceHashes.append(sourceSummary);
+  for (const source of value.project.sources) {
+    const item = document.createElement("p");
+    item.textContent = `${source.label}: ${source.contentHash}`;
+    sourceHashes.append(item);
+  }
+  const history = document.createElement("ol");
+  history.className = "history";
+  history.setAttribute("aria-label", "Decision history");
+  for (const record of value.project.history) {
+    const item = document.createElement("li");
+    item.textContent = `${record.sequence}. ${record.action} · ${record.commandHash.slice(0, 12)}`;
+    history.append(item);
+  }
+  section.append(heading, text, code, sourceHashes, history);
   return section;
 }
 
@@ -285,13 +310,26 @@ function footer(): HTMLElement {
 }
 
 async function runCommand(command: object): Promise<void> {
+  const focusedNodeId = document.activeElement instanceof SVGElement ? document.activeElement.dataset.nodeId : undefined;
   try {
     bundle = parseBundle(mutate_snapshot(bundle.snapshot, JSON.stringify(command)));
     persistAndRender();
-    document.querySelector<HTMLElement>(".health-badge")?.focus();
+    const restoredFocus = focusedNodeId === undefined
+      ? document.querySelector<HTMLElement>(".health-badge")
+      : document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(focusedNodeId)}"]`);
+    restoredFocus?.focus();
   } catch (error: unknown) {
     showError(error);
   }
+}
+
+function useRenewalRoute(value: Bundle): void {
+  const target = value.analysis.renewalTarget;
+  if (target === null) return;
+  const select = document.querySelector<HTMLSelectElement>("#source");
+  const title = document.querySelector<HTMLInputElement>("#title");
+  if (select !== null) select.value = target;
+  title?.focus();
 }
 
 function resetSeed(): void {

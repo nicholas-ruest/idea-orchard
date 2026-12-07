@@ -1,0 +1,70 @@
+{
+  "analysisFields": [
+    "baselineUniqueTitles",
+    "breadthRatio",
+    "contractVersion",
+    "edges",
+    "effectiveFamilies",
+    "families",
+    "modelMse",
+    "nodes",
+    "projectName",
+    "receipt",
+    "renewalCost",
+    "renewalPath",
+    "renewalRequired",
+    "renewalTarget",
+    "semanticFamilies",
+    "summary"
+  ],
+  "contractVersion": "idea-orchard.v2",
+  "edgeFields": [
+    "edgeType",
+    "from",
+    "highlighted",
+    "to"
+  ],
+  "historyFields": [
+    "action",
+    "commandHash",
+    "occurredAt",
+    "sequence"
+  ],
+  "ideaFields": [
+    "assumptions",
+    "body",
+    "createdAt",
+    "evidenceKind",
+    "id",
+    "sourceIds",
+    "title"
+  ],
+  "nodeFields": [
+    "family",
+    "id",
+    "label",
+    "nodeType",
+    "selected",
+    "x",
+    "y"
+  ],
+  "projectFields": [
+    "ancestry",
+    "history",
+    "ideas",
+    "name",
+    "schema",
+    "selectedIdeaId",
+    "sources",
+    "updatedAt"
+  ],
+  "sourceFields": [
+    "category",
+    "contentHash",
+    "id",
+    "label",
+    "observedAt",
+    "renewalCost",
+    "url"
+  ]
+}

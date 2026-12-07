@@ -1,9 +1,9 @@
-use automerge::{transaction::Transactable, ActorId, AutoCommit, ReadDoc, ROOT};
+use automerge::{transaction::Transactable, ActorId, AutoCommit, ObjType, ReadDoc, ROOT};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
 use crate::{
-    analyze, engine::canonical_json, validate, Ancestry, Command, EvidenceKind, Idea,
-    MutationResult, OrchardError, Project, MAX_IMPORT_BYTES,
+    analyze, engine::canonical_json, validate, Ancestry, Command, DecisionRecord, EvidenceKind,
+    Idea, MutationResult, OrchardError, Project, MAX_IMPORT_BYTES,
 };
 
 pub fn snapshot(project: &Project) -> Result<String, OrchardError> {
@@ -17,6 +17,20 @@ pub fn snapshot(project: &Project) -> Result<String, OrchardError> {
     document
         .put(ROOT, "receipt", receipt)
         .map_err(|error| OrchardError::Snapshot(error.to_string()))?;
+    let history = document
+        .put_object(ROOT, "history", ObjType::List)
+        .map_err(|error| OrchardError::Snapshot(error.to_string()))?;
+    for (index, record) in project.history.iter().enumerate() {
+        let entry = document
+            .insert_object(&history, index, ObjType::Map)
+            .map_err(|error| OrchardError::Snapshot(error.to_string()))?;
+        document
+            .put(&entry, "sequence", u64::from(record.sequence))
+            .and_then(|_| document.put(&entry, "action", record.action.as_str()))
+            .and_then(|_| document.put(&entry, "occurredAt", record.occurred_at.as_str()))
+            .and_then(|_| document.put(&entry, "commandHash", record.command_hash.as_str()))
+            .map_err(|error| OrchardError::Snapshot(error.to_string()))?;
+    }
     Ok(BASE64.encode(document.save()))
 }
 
@@ -59,6 +73,9 @@ pub fn restore(encoded: &str) -> Result<Project, OrchardError> {
 pub fn mutate(encoded: &str, command: Command) -> Result<MutationResult, OrchardError> {
     let current = restore(encoded)?;
     let mut staged = current.clone();
+    let command_json = serde_json::to_string(&command)
+        .map_err(|error| OrchardError::Command(error.to_string()))?;
+    let (action, occurred_at) = command_identity(&command, &current.updated_at);
     match command {
         Command::PlantIdea {
             title,
@@ -103,6 +120,13 @@ pub fn mutate(encoded: &str, command: Command) -> Result<MutationResult, Orchard
             }
         }
     }
+    staged.updated_at = occurred_at.clone();
+    staged.history.push(DecisionRecord {
+        sequence: staged.history.len() as u32,
+        action,
+        occurred_at,
+        command_hash: blake3::hash(command_json.as_bytes()).to_hex().to_string(),
+    });
     validate(&staged)?;
     let analysis = analyze(&staged)?;
     let encoded = snapshot(&staged)?;
@@ -111,4 +135,14 @@ pub fn mutate(encoded: &str, command: Command) -> Result<MutationResult, Orchard
         analysis,
         snapshot: encoded,
     })
+}
+
+fn command_identity(command: &Command, fallback: &str) -> (String, String) {
+    match command {
+        Command::PlantIdea { created_at, .. } => ("plant-idea".to_owned(), created_at.clone()),
+        Command::AddSource { source } => ("add-source".to_owned(), source.observed_at.clone()),
+        Command::ConnectAncestry { .. } => ("connect-ancestry".to_owned(), fallback.to_owned()),
+        Command::SelectIdea { .. } => ("select-idea".to_owned(), fallback.to_owned()),
+        Command::DeleteIdea { .. } => ("delete-idea".to_owned(), fallback.to_owned()),
+    }
 }

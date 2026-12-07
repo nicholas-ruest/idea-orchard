@@ -23,6 +23,16 @@ pub struct Project {
     pub sources: Vec<Source>,
     pub ancestry: Vec<Ancestry>,
     pub selected_idea_id: String,
+    pub history: Vec<DecisionRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionRecord {
+    pub sequence: u32,
+    pub action: String,
+    pub occurred_at: String,
+    pub command_hash: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -46,6 +56,7 @@ pub struct Source {
     pub url: String,
     pub observed_at: String,
     pub renewal_cost: u16,
+    pub content_hash: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -80,6 +91,7 @@ pub struct Analysis {
     pub edges: Vec<VisualEdge>,
     pub renewal_path: Vec<String>,
     pub renewal_target: Option<String>,
+    pub renewal_cost: Option<u32>,
     pub model_mse: f64,
     pub receipt: String,
 }

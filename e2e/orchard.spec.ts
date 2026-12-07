@@ -1,8 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.includes("loading state")) {
+    await page.route("**/*.wasm", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+  }
   await page.goto("./");
+  if (testInfo.title.includes("loading state")) return;
   await page.getByRole("button", { name: "Start fresh" }).click();
+});
+
+test("loading state is explicit and busy", async ({ page }) => {
+  const loading = page.locator(".loading-shell");
+  await expect(loading).toHaveAttribute("aria-busy", "true");
+  await expect(loading).toContainText("Loading the Rust canopy engine");
+  await expect(page.getByRole("heading", { name: /five ideas are really one/i })).toBeVisible();
 });
 
 test("happy path plants an independently rooted idea", async ({ page }) => {
@@ -36,4 +50,46 @@ test("restart restores the accepted orchard", async ({ page }) => {
   await expect(page.locator(".idea-list").getByRole("button", { name: /Lantern repair table/ })).toBeVisible();
   await page.reload();
   await expect(page.locator(".idea-list").getByRole("button", { name: /Lantern repair table/ })).toBeVisible();
+});
+
+test("keyboard selection restores focus and exposes semantic landmarks", async ({ page }) => {
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Idea orchard workspace" })).toBeVisible();
+  const node = page.locator("g.node.idea").first();
+  const id = await node.getAttribute("data-node-id");
+  await node.focus();
+  await node.press("Enter");
+  await expect(page.locator(`[data-node-id="${id}"]`)).toBeFocused();
+  await expect(page.getByRole("img", { name: /interactive idea canopy/i })).toBeVisible();
+});
+
+test("renewal route interaction selects its target root", async ({ page }) => {
+  await page.getByRole("button", { name: "Use this route" }).click();
+  await expect(page.getByLabel("Idea title")).toBeFocused();
+  const target = await page.getByLabel("Evidence root").inputValue();
+  expect(target).not.toBe("source-interviews");
+  await expect(page.locator(".route li")).toHaveCount(4);
+});
+
+test("contrast, reduced motion, and mobile orchard overflow remain usable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const transition = await page.locator(".primary-button").first().evaluate((node) => getComputedStyle(node).transitionDuration);
+  expect(["0s", "0.00001s", "1e-05s"]).toContain(transition);
+  const contrast = await page.locator(".primary-button").first().evaluate((node) => {
+    const parse = (value: string): number[] => value.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
+    const luminance = (rgb: number[]): number => {
+      const channels = rgb.map((value) => { const normalized = value / 255; return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const style = getComputedStyle(node); const foreground = luminance(parse(style.color)); const background = luminance(parse(style.backgroundColor));
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  const viewport = page.viewportSize();
+  if (viewport !== null && viewport.width <= 560) {
+    const panel = page.locator(".orchard-panel");
+    expect(await panel.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+    await panel.evaluate((node) => { node.scrollLeft = 200; });
+    expect(await panel.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  }
 });

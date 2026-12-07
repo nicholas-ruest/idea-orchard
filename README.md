@@ -8,7 +8,7 @@ The app is a creative workspace—not an originality detector, governance consol
 
 1. Open the seeded Harbor Market workshop.
 2. Select an idea in the canopy to see its evidence roots.
-3. Follow the glowing renewal route toward an unseen source category.
+3. Follow the glowing multi-hop route across typed reservoirs, then use its target root.
 4. Plant a new idea from that root and watch the effective-family count change.
 5. Export an opaque, hash-bound `.orchard` snapshot; reload or import it later.
 
@@ -41,11 +41,11 @@ The candidate mechanism is **ancestry-discounted semantic Hill diversity with re
 - a family cannot count as independent breadth beyond its distinct declared source signatures;
 - Hill–Shannon effective family count measures the remaining option stock;
 - a trigger fires below 80% retained breadth;
-- BMSSP finds a minimum-cost path to a source category the selected idea has not used.
+- BMSSP finds a minimum-cost multi-hop path through source and typed reservoir nodes to a category the selected idea has not used.
 
 Complexity is `O(text)` for feature hashing, `O(N × K × D × I)` for e-means, `O(V + E)` for graph validation, and worst-case `O(VE)` for the selected Bellman–Ford BMSSP implementation.
 
-The preregistered gate used 12 separate calibration sets only to freeze dimension, cluster cap, seed, and the 80% trigger. Evaluation uses 24 held-out sets: 8 broad, 8 lexical-variant collapse, and 8 shared-ancestor collapse. The exact checked result is:
+The checked `calibration-v1` run contains 12 explicit fixtures with IDs, seeds, labels, and content digests. It freezes 32 dimensions, cluster cap 4, model seed 42, and the 80% trigger. The disjoint `held-out-v1` evaluation contains 24 separately named and seeded fixtures: 8 broad, 8 lexical-variant collapse, and 8 shared-ancestor collapse. Both reports emit their full fixture evidence; the evaluation result is:
 
 | Measure | Baseline: exact-title uniqueness | Candidate |
 |---|---:|---:|
@@ -54,7 +54,7 @@ The preregistered gate used 12 separate calibration sets only to freeze dimensio
 | Broad-set false-positive rate | — | **0.00** |
 | Gate | F1 ≥ 0.85; gain ≥ 0.25; FPR ≤ 0.10 | **pass** |
 
-Run it with `cargo run -p orchard-core --example held_out_benchmark`. These authored fixtures demonstrate a bounded mechanism and do not establish performance on real creative teams.
+Run selection evidence with `cargo run -p orchard-core --example calibration_benchmark` and evaluation evidence with `cargo run -p orchard-core --example held_out_benchmark`. These authored synthetic fixtures demonstrate a bounded mechanism and do not establish performance on real creative teams.
 
 ## Runtime integrations
 
@@ -62,7 +62,7 @@ Every selected project has a success and rejection test in `orchard-core`.
 
 | Project | Organization | License | Pinned revision/version | Indispensable runtime role | Capability lost without it |
 |---|---|---|---|---|---|
-| Automerge | automerge | MIT | 0.12.0; tag commit `1755d0dbd9a467cb849cf08a5c86e207835f5533` | mergeable versioned snapshot bytes and replay | restart/import and concurrent merge semantics |
+| Automerge | automerge | MIT | 0.12.0; tag commit `1755d0dbd9a467cb849cf08a5c86e207835f5533` | structured mergeable decision history, snapshot bytes, deterministic replay | restart/import, auditable decisions, and concurrent merge semantics |
 | petgraph | petgraph | MIT OR Apache-2.0 | 0.8.3; `162903562ce5b00cdba390a0d9c1bb80f1c75bf5` | ancestry DAG and cycle rejection | trustworthy ancestry discounting |
 | BLAKE3 | BLAKE3-team | CC0-1.0 OR Apache-2.0 | 1.8.9; `3d2992d47ca48a023da9f20dd458d1dadc3ab895` | canonical project and analysis receipts | deterministic evidence identity |
 | RuVector e-means | ruvnet/RuVector | MIT | 0.1.0; `9864a652719b2e922336118542a7a012477a0f22` | seeded semantic-family clustering | semantic collapse detection |
@@ -80,16 +80,17 @@ npm ci
 npm run dev
 ```
 
-`scripts/validate.sh` is the fixed gate. It runs Rust formatting; warning-denied all-target/all-feature Clippy; all-feature tests; release build; warning-free docs; workspace packaging; forbidden-unsafe scan; RustSec; the held-out benchmark; frozen frontend install; WASM build; strict typecheck; lint; unit tests; production build; production dependency audit; contract drift; language inventory; and SHA-256 evidence manifests.
+`scripts/validate.sh` first rejects a dirty worktree before creating its ignored evidence directory, records the exact HEAD, then runs Rust formatting; warning-denied all-target/all-feature Clippy; all-feature tests; release build; warning-free docs; clean workspace packaging; forbidden-unsafe scan; RustSec; calibration and held-out evidence; frozen frontend install; WASM build; strict typecheck; lint; unit tests; production build; browser journeys; production dependency audit; structural contract drift; language inventory; and SHA-256 evidence manifests.
 
 ## Language inventory
 
-Run `./scripts/language-inventory.sh` for reproducible counts. Generated wasm-bindgen JavaScript is reported separately. CSS is presentation-only; there is no handwritten functional JavaScript. Rust exceeds the 80% handwritten functional-source requirement in the checked inventory.
+Run `./scripts/language-inventory.sh` for reproducible, computed production/test/evidence/presentation/generated/vendored/documentation counts, the actual Rust share of all first-party code, and the separately computed Rust share of domain logic. Generated wasm-bindgen JavaScript and WASM bytes are separate; there is no handwritten JavaScript. TypeScript is explicitly presentation and interaction code, while all domain logic remains Rust.
 
 ## Provenance, privacy, and security
 
 - Inputs are classified as authored, observed, synthetic, or inferred; the seed is authored and clearly says it is not customer-validated.
-- Every idea preserves identity, timestamp, source IDs, assumptions, and a content-bound receipt.
+- Every idea preserves identity, timestamp, source IDs, assumptions, and a content-bound receipt; every source has its own validated BLAKE3 content hash.
+- Every accepted command appends a structured Automerge decision-history record with sequence, action, time, and command hash; replay from the same snapshot is deterministic.
 - Imports are rejected before read above 1 MiB in the browser and again above the Rust snapshot bound; malformed base64, Automerge bytes, JSON, hashes, IDs, references, cycles, counts, and text bounds fail closed.
 - Mutations operate on a staged clone. Rejected input never replaces the last accepted local snapshot.
 - No network API, cookie, account, analytics, telemetry, or server persistence is used. The Google font request is decorative only; system fonts remain usable if blocked.

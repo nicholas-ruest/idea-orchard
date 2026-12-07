@@ -5,11 +5,14 @@ use petgraph::{algo::is_cyclic_directed, graph::DiGraph};
 use ruvector_e_means::{fit, Config, Finalization};
 
 use crate::{
-    Analysis, Ancestry, EvidenceKind, Family, Idea, OrchardError, Project, Source, VisualEdge,
-    VisualNode, CONTRACT_VERSION,
+    Analysis, Ancestry, DecisionRecord, EvidenceKind, Family, Idea, OrchardError, Project, Source,
+    VisualEdge, VisualNode, CONTRACT_VERSION,
 };
 
-const FEATURE_DIMENSIONS: usize = 32;
+pub const FEATURE_DIMENSIONS: usize = 32;
+pub const CLUSTER_CAP: usize = 4;
+pub const MODEL_SEED: u64 = 42;
+pub const RENEWAL_TRIGGER: f64 = 0.8;
 const MAX_IDEAS: usize = 64;
 const MAX_SOURCES: usize = 48;
 const MAX_LINKS: usize = 128;
@@ -67,18 +70,44 @@ pub fn seed_project() -> Project {
             child_idea_id: "idea-flavor-trail".to_owned(),
         }],
         selected_idea_id: "idea-flavor-trail".to_owned(),
+        history: vec![DecisionRecord {
+            sequence: 0,
+            action: "seeded-workshop".to_owned(),
+            occurred_at: "2026-12-06T18:00:00Z".to_owned(),
+            command_hash: blake3::hash(b"seeded-workshop-v1").to_hex().to_string(),
+        }],
     }
 }
 
 fn source(id: &str, label: &str, category: &str, renewal_cost: u16) -> Source {
-    Source {
+    let mut value = Source {
         id: id.to_owned(),
         label: label.to_owned(),
         category: category.to_owned(),
         url: format!("https://example.com/research/{id}"),
         observed_at: "2026-12-04T17:00:00Z".to_owned(),
         renewal_cost,
-    }
+        content_hash: String::new(),
+    };
+    value.content_hash = source_content_hash(&value);
+    value
+}
+
+pub fn source_content_hash(source: &Source) -> String {
+    blake3::hash(
+        format!(
+            "{}\0{}\0{}\0{}\0{}\0{}",
+            source.id,
+            source.label,
+            source.category,
+            source.url,
+            source.observed_at,
+            source.renewal_cost
+        )
+        .as_bytes(),
+    )
+    .to_hex()
+    .to_string()
 }
 
 fn idea(id: &str, title: &str, body: &str, source_ids: &[&str]) -> Idea {
@@ -113,6 +142,19 @@ pub fn validate(project: &Project) -> Result<(), OrchardError> {
             "ancestry must contain at most {MAX_LINKS} entries"
         )));
     }
+    if project.history.is_empty() || project.history.len() > 256 {
+        return Err(OrchardError::Invalid(
+            "history must contain 1..=256 entries".to_owned(),
+        ));
+    }
+    for (index, record) in project.history.iter().enumerate() {
+        if record.sequence as usize != index || record.command_hash.len() != 64 {
+            return Err(OrchardError::Invalid(
+                "history sequence or command hash is invalid".to_owned(),
+            ));
+        }
+        bounded("history action", &record.action, 1, 80)?;
+    }
     let source_ids: BTreeSet<&str> = project
         .sources
         .iter()
@@ -130,6 +172,19 @@ pub fn validate(project: &Project) -> Result<(), OrchardError> {
         if source.renewal_cost > 100 {
             return Err(OrchardError::Invalid(
                 "renewal cost must be at most 100".to_owned(),
+            ));
+        }
+        if source.content_hash != source_content_hash(source) {
+            return Err(OrchardError::Invalid(
+                "source content hash mismatch".to_owned(),
+            ));
+        }
+        if !matches!(
+            source.category.as_str(),
+            "customer" | "market" | "place" | "craft"
+        ) {
+            return Err(OrchardError::Invalid(
+                "source category is outside the typed reservoir topology".to_owned(),
             ));
         }
     }
@@ -216,7 +271,7 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
         .iter()
         .flat_map(|item| feature_vector(&format!("{} {}", item.title, item.body)))
         .collect();
-    let cluster_count = project.ideas.len().min(4);
+    let cluster_count = project.ideas.len().min(CLUSTER_CAP);
     let model = fit(
         &vectors,
         FEATURE_DIMENSIONS,
@@ -225,7 +280,7 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
             epochs: 5,
             batch_size: Some(project.ideas.len().min(8)),
             peak_step: None,
-            seed: 42,
+            seed: MODEL_SEED,
             finalization: Finalization::LastEpochMean,
         },
     )
@@ -259,7 +314,7 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
     let effective_families = entropy.exp().min(signature_counts.len() as f64);
     let semantic_families = weights.iter().filter(|weight| **weight > 0.0).count();
     let breadth_ratio = effective_families / semantic_families as f64;
-    let renewal_required = breadth_ratio < 0.8;
+    let renewal_required = breadth_ratio < RENEWAL_TRIGGER;
     let families = family_ideas
         .iter()
         .enumerate()
@@ -275,7 +330,10 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
             weighted_share: weights[id] / total,
         })
         .collect();
-    let (renewal_path, renewal_target) = renewal_route(project)?;
+    let renewal = renewal_route(project)?;
+    let renewal_path = renewal.path;
+    let renewal_target = renewal.target;
+    let renewal_cost = renewal.cost;
     let (nodes, edges) = visualization(project, &model.assignments, &renewal_path);
     let baseline_unique_titles = project
         .ideas
@@ -302,6 +360,7 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
         edges,
         renewal_path,
         renewal_target,
+        renewal_cost,
         model_mse: model.mse,
         receipt: String::new(),
     };
@@ -357,7 +416,13 @@ fn descendant_counts(project: &Project) -> HashMap<String, usize> {
     counts
 }
 
-fn renewal_route(project: &Project) -> Result<(Vec<String>, Option<String>), OrchardError> {
+struct RenewalRoute {
+    path: Vec<String>,
+    target: Option<String>,
+    cost: Option<u32>,
+}
+
+fn renewal_route(project: &Project) -> Result<RenewalRoute, OrchardError> {
     let selected = project
         .ideas
         .iter()
@@ -377,29 +442,36 @@ fn renewal_route(project: &Project) -> Result<(Vec<String>, Option<String>), Orc
         .map(|(index, _)| index)
         .collect();
     if candidates.is_empty() {
-        return Ok((Vec::new(), None));
+        return Ok(RenewalRoute {
+            path: Vec::new(),
+            target: None,
+            cost: None,
+        });
     }
     let start = project
         .sources
         .iter()
         .position(|source| selected.source_ids.contains(&source.id))
         .unwrap_or(0);
-    let mut solver = SimpleBMSSP::new(project.sources.len());
-    for (from_index, from) in project.sources.iter().enumerate() {
-        for (to_index, to) in project.sources.iter().enumerate() {
-            if from_index != to_index {
-                let novelty_penalty = if from.category == to.category {
-                    5.0
-                } else {
-                    0.5
-                };
-                solver.add_edge(
-                    from_index,
-                    to_index,
-                    f64::from(to.renewal_cost) + novelty_penalty,
-                );
-            }
-        }
+    let categories = ["customer", "market", "place", "craft"];
+    let category_base = project.sources.len();
+    let mut solver = SimpleBMSSP::new(project.sources.len() + categories.len());
+    for (source_index, source) in project.sources.iter().enumerate() {
+        let category_index = categories
+            .iter()
+            .position(|category| *category == source.category)
+            .ok_or_else(|| OrchardError::Analysis("unknown reservoir category".to_owned()))?;
+        solver.add_edge(source_index, category_base + category_index, 0.25);
+        solver.add_edge(
+            category_base + category_index,
+            source_index,
+            f64::from(source.renewal_cost),
+        );
+    }
+    for index in 0..categories.len() {
+        let next = (index + 1) % categories.len();
+        solver.add_edge(category_base + index, category_base + next, 1.0);
+        solver.add_edge(category_base + next, category_base + index, 1.75);
     }
     solver.compute(start);
     let target = candidates
@@ -410,13 +482,25 @@ fn renewal_route(project: &Project) -> Result<(Vec<String>, Option<String>), Orc
                 .total_cmp(&solver.get_distance(*right))
         })
         .ok_or_else(|| OrchardError::Analysis("no renewal target".to_owned()))?;
-    let path = solver
+    let raw_path = solver
         .get_path(target)
-        .unwrap_or_default()
+        .ok_or_else(|| OrchardError::Analysis("renewal topology is disconnected".to_owned()))?;
+    let path = raw_path
         .into_iter()
-        .map(|index| project.sources[index].id.clone())
+        .map(|index| {
+            if index < project.sources.len() {
+                project.sources[index].id.clone()
+            } else {
+                format!("category:{}", categories[index - category_base])
+            }
+        })
         .collect();
-    Ok((path, Some(project.sources[target].id.clone())))
+    let cost = solver.get_distance(target).ceil() as u32;
+    Ok(RenewalRoute {
+        path,
+        target: Some(project.sources[target].id.clone()),
+        cost: Some(cost),
+    })
 }
 
 fn visualization(
@@ -444,6 +528,17 @@ fn visualization(
             family: None,
             x: 12.0 + (index as f64 + 0.5) * 76.0 / project.sources.len() as f64,
             y: 78.0,
+            selected: false,
+        });
+    }
+    for (index, category) in ["customer", "market", "place", "craft"].iter().enumerate() {
+        nodes.push(VisualNode {
+            id: format!("category:{category}"),
+            label: format!("{category} reservoir"),
+            node_type: "category".to_owned(),
+            family: None,
+            x: 18.0 + index as f64 * 21.0,
+            y: 91.0,
             selected: false,
         });
     }

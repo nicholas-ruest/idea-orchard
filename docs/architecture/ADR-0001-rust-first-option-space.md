@@ -11,7 +11,7 @@ Creative teams can produce many lexically distinct proposals that descend from t
 
 Use one Rust domain crate compiled both natively and to WebAssembly. Strict TypeScript renders opaque Rust results and transports opaque snapshot bytes. Rust owns all models, input bounds, state transitions, graph semantics, feature construction, clustering, diversity, route selection, export, and receipts.
 
-The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundle`, `analyze_project`, and `mutate_snapshot`. Every response declares `idea-orchard.v1`; a checked constant prevents Rust/TypeScript contract drift.
+The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundle`, `analyze_project`, and `mutate_snapshot`. Every response declares `idea-orchard.v2`; a generated runtime-shape fixture plus TypeScript field check detects structural drift.
 
 ## Invariants
 
@@ -22,10 +22,12 @@ The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundl
 5. Canonical ordering and BLAKE3 bind accepted content and measured outcome.
 6. WASM failure is visible and never activates a TypeScript semantic fallback.
 7. Authored, observed, synthetic, and inferred material remain distinct.
+8. Every accepted command appends an ordered, content-hashed decision record; every source hash is recomputed during validation.
+9. Renewal routing crosses explicit source and typed reservoir nodes; unknown reservoir categories fail closed.
 
 ## Provenance and persistence
 
-Automerge holds canonical project JSON plus its BLAKE3 receipt. Browser storage never interprets those bytes. Source identity, category, URL, observed timestamp, authored renewal cost, idea timestamp, assumptions, and evidence kind survive export/import and restart.
+Automerge holds canonical project JSON, its BLAKE3 receipt, and a structured list of decision maps. Browser storage never interprets those bytes. Source identity, category, URL, observed timestamp, authored renewal cost, source hash, idea timestamp, assumptions, evidence kind, and ordered command history survive export/import and restart. Native tests prove deterministic replay and inspect the structured history object.
 
 ## Frontier research
 
@@ -47,8 +49,7 @@ There is no backend. Browser and Rust independently bound imports; Rust revalida
 
 - Local and exact-SHA CI run the fixed validation script without skips.
 - Held-out collapse F1 is at least 0.85, improves at least 0.25 over baseline, and broad-set FPR is at most 0.10.
-- Production browser journeys cover happy path, rejected input preserving state, and restart restore on desktop and mobile.
-- The default branch and public no-login demo come from the same validated SHA.
+- Production browser journeys cover loading, happy path, rejected input preserving state, restart restore, keyboard/focus, semantics, contrast, reduced motion, and mobile overflow/interaction.
 
 ## Non-claims
 

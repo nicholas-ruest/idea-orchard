@@ -1,4 +1,4 @@
-export const CONTRACT_VERSION = "idea-orchard.v1" as const;
+export const CONTRACT_VERSION = "idea-orchard.v2" as const;
 
 export interface Idea {
   id: string;
@@ -17,6 +17,14 @@ export interface Source {
   url: string;
   observedAt: string;
   renewalCost: number;
+  contentHash: string;
+}
+
+export interface DecisionRecord {
+  sequence: number;
+  action: string;
+  occurredAt: string;
+  commandHash: string;
 }
 
 export interface Project {
@@ -27,6 +35,7 @@ export interface Project {
   sources: Source[];
   ancestry: Array<{ parentIdeaId: string; childIdeaId: string }>;
   selectedIdeaId: string;
+  history: DecisionRecord[];
 }
 
 export interface Family {
@@ -39,7 +48,7 @@ export interface Family {
 export interface VisualNode {
   id: string;
   label: string;
-  nodeType: "idea" | "source";
+  nodeType: "idea" | "source" | "category";
   family: number | null;
   x: number;
   y: number;
@@ -67,6 +76,7 @@ export interface Analysis {
   edges: VisualEdge[];
   renewalPath: string[];
   renewalTarget: string | null;
+  renewalCost: number | null;
   modelMse: number;
   receipt: string;
 }
