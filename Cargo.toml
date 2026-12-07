@@ -1,0 +1,32 @@
+[workspace]
+members = ["crates/orchard-core", "crates/orchard-wasm"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "MIT"
+authors = ["Nicholas Ruest"]
+repository = "https://github.com/nicholas-ruest/idea-orchard"
+
+[workspace.dependencies]
+automerge = { version = "=0.12.0", features = ["wasm"] }
+base64 = "=0.22.1"
+blake3 = "=1.8.9"
+bmssp-rust = { version = "=0.1.0", git = "https://github.com/ruvnet/bmssp.git", rev = "7008b461feae307dff1b240107f38a7ed8419f6c", default-features = false }
+getrandom = { version = "=0.2.17", features = ["js"] }
+js-sys = "=0.3.77"
+petgraph = "=0.8.3"
+ruvector-e-means = { version = "=0.1.0", features = ["serde"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.145"
+thiserror = "=2.0.17"
+wasm-bindgen = "=0.2.100"
+wasm-bindgen-test = "=0.3.50"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true

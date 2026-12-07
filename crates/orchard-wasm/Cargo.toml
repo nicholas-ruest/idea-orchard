@@ -1,0 +1,27 @@
+[package]
+name = "orchard-wasm"
+description = "WASM transport for the Idea Orchard Rust core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64.workspace = true
+orchard-core = { path = "../orchard-core", version = "0.1.0" }
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+wasm-bindgen-test.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

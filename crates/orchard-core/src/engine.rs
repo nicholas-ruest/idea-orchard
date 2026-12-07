@@ -1,0 +1,507 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use bmssp_rust::SimpleBMSSP;
+use petgraph::{algo::is_cyclic_directed, graph::DiGraph};
+use ruvector_e_means::{fit, Config, Finalization};
+
+use crate::{
+    Analysis, Ancestry, EvidenceKind, Family, Idea, OrchardError, Project, Source, VisualEdge,
+    VisualNode, CONTRACT_VERSION,
+};
+
+const FEATURE_DIMENSIONS: usize = 32;
+const MAX_IDEAS: usize = 64;
+const MAX_SOURCES: usize = 48;
+const MAX_LINKS: usize = 128;
+
+pub fn seed_project() -> Project {
+    Project {
+        schema: CONTRACT_VERSION.to_owned(),
+        name: "Harbor Market launch".to_owned(),
+        updated_at: "2026-12-06T18:00:00Z".to_owned(),
+        sources: vec![
+            source("source-interviews", "Customer interviews", "customer", 2),
+            source(
+                "source-competitors",
+                "Competitor launch archive",
+                "market",
+                3,
+            ),
+            source("source-field-notes", "Harbor field notes", "place", 1),
+            source("source-chef", "Local chef workshop", "craft", 2),
+        ],
+        ideas: vec![
+            idea(
+                "idea-tasting-map",
+                "A tasting map of the harbor",
+                "Guests unlock small dishes by following a walkable map through the market.",
+                &["source-interviews", "source-field-notes"],
+            ),
+            idea(
+                "idea-flavor-trail",
+                "A flavor trail through the docks",
+                "Visitors follow a route and collect samples at each market stop.",
+                &["source-interviews", "source-field-notes"],
+            ),
+            idea(
+                "idea-vendor-passport",
+                "A vendor passport",
+                "A printed passport rewards conversations with fishers, bakers, and growers.",
+                &["source-competitors"],
+            ),
+            idea(
+                "idea-tide-table",
+                "A living tide table",
+                "The menu and lighting transform with the actual harbor tide cycle.",
+                &["source-field-notes"],
+            ),
+            idea(
+                "idea-chef-radio",
+                "Chef radio from the quay",
+                "A tiny live station lets local cooks narrate one ingredient and one memory.",
+                &["source-chef"],
+            ),
+        ],
+        ancestry: vec![Ancestry {
+            parent_idea_id: "idea-tasting-map".to_owned(),
+            child_idea_id: "idea-flavor-trail".to_owned(),
+        }],
+        selected_idea_id: "idea-flavor-trail".to_owned(),
+    }
+}
+
+fn source(id: &str, label: &str, category: &str, renewal_cost: u16) -> Source {
+    Source {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        category: category.to_owned(),
+        url: format!("https://example.com/research/{id}"),
+        observed_at: "2026-12-04T17:00:00Z".to_owned(),
+        renewal_cost,
+    }
+}
+
+fn idea(id: &str, title: &str, body: &str, source_ids: &[&str]) -> Idea {
+    Idea {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        body: body.to_owned(),
+        evidence_kind: EvidenceKind::Authored,
+        source_ids: source_ids.iter().map(|value| (*value).to_owned()).collect(),
+        created_at: "2026-12-06T18:00:00Z".to_owned(),
+        assumptions: vec!["Authored workshop proposal; not customer-validated".to_owned()],
+    }
+}
+
+pub fn validate(project: &Project) -> Result<(), OrchardError> {
+    if project.schema != CONTRACT_VERSION {
+        return Err(OrchardError::Invalid("unsupported schema".to_owned()));
+    }
+    bounded("project name", &project.name, 1, 80)?;
+    if project.ideas.is_empty() || project.ideas.len() > MAX_IDEAS {
+        return Err(OrchardError::Invalid(format!(
+            "ideas must contain 1..={MAX_IDEAS} entries"
+        )));
+    }
+    if project.sources.is_empty() || project.sources.len() > MAX_SOURCES {
+        return Err(OrchardError::Invalid(format!(
+            "sources must contain 1..={MAX_SOURCES} entries"
+        )));
+    }
+    if project.ancestry.len() > MAX_LINKS {
+        return Err(OrchardError::Invalid(format!(
+            "ancestry must contain at most {MAX_LINKS} entries"
+        )));
+    }
+    let source_ids: BTreeSet<&str> = project
+        .sources
+        .iter()
+        .map(|source| source.id.as_str())
+        .collect();
+    let mut all_ids = BTreeSet::new();
+    for source in &project.sources {
+        valid_id(&source.id)?;
+        if !all_ids.insert(source.id.as_str()) {
+            return Err(OrchardError::Invalid("duplicate identity".to_owned()));
+        }
+        bounded("source label", &source.label, 1, 96)?;
+        bounded("source category", &source.category, 1, 32)?;
+        bounded("source url", &source.url, 0, 300)?;
+        if source.renewal_cost > 100 {
+            return Err(OrchardError::Invalid(
+                "renewal cost must be at most 100".to_owned(),
+            ));
+        }
+    }
+    let mut idea_index = HashMap::new();
+    for (index, item) in project.ideas.iter().enumerate() {
+        valid_id(&item.id)?;
+        if !all_ids.insert(item.id.as_str()) {
+            return Err(OrchardError::Invalid("duplicate identity".to_owned()));
+        }
+        idea_index.insert(item.id.as_str(), index);
+        bounded("idea title", &item.title, 1, 96)?;
+        bounded("idea body", &item.body, 1, 800)?;
+        if item.source_ids.is_empty() || item.source_ids.len() > 8 {
+            return Err(OrchardError::Invalid(
+                "each idea needs 1..=8 sources".to_owned(),
+            ));
+        }
+        if item
+            .source_ids
+            .iter()
+            .any(|id| !source_ids.contains(id.as_str()))
+        {
+            return Err(OrchardError::Invalid(
+                "idea references an unknown source".to_owned(),
+            ));
+        }
+    }
+    if !idea_index.contains_key(project.selected_idea_id.as_str()) {
+        return Err(OrchardError::Invalid(
+            "selected idea does not exist".to_owned(),
+        ));
+    }
+    let mut graph = DiGraph::<(), ()>::new();
+    let nodes: Vec<_> = project.ideas.iter().map(|_| graph.add_node(())).collect();
+    let mut seen = BTreeSet::new();
+    for link in &project.ancestry {
+        let parent = *idea_index
+            .get(link.parent_idea_id.as_str())
+            .ok_or_else(|| OrchardError::Invalid("ancestry parent is unknown".to_owned()))?;
+        let child = *idea_index
+            .get(link.child_idea_id.as_str())
+            .ok_or_else(|| OrchardError::Invalid("ancestry child is unknown".to_owned()))?;
+        if parent == child || !seen.insert((&link.parent_idea_id, &link.child_idea_id)) {
+            return Err(OrchardError::Invalid(
+                "ancestry must be unique and non-reflexive".to_owned(),
+            ));
+        }
+        graph.add_edge(nodes[parent], nodes[child], ());
+    }
+    if is_cyclic_directed(&graph) {
+        return Err(OrchardError::Invalid(
+            "ancestry must remain acyclic".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn bounded(label: &str, value: &str, min: usize, max: usize) -> Result<(), OrchardError> {
+    let length = value.len();
+    if !(min..=max).contains(&length) || value.chars().any(char::is_control) {
+        return Err(OrchardError::Invalid(format!(
+            "{label} is outside its safe bounds"
+        )));
+    }
+    Ok(())
+}
+
+fn valid_id(value: &str) -> Result<(), OrchardError> {
+    if value.len() < 3
+        || value.len() > 64
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    {
+        return Err(OrchardError::Invalid(format!("invalid identity `{value}`")));
+    }
+    Ok(())
+}
+
+pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
+    validate(project)?;
+    let vectors: Vec<f32> = project
+        .ideas
+        .iter()
+        .flat_map(|item| feature_vector(&format!("{} {}", item.title, item.body)))
+        .collect();
+    let cluster_count = project.ideas.len().min(4);
+    let model = fit(
+        &vectors,
+        FEATURE_DIMENSIONS,
+        &Config {
+            clusters: cluster_count,
+            epochs: 5,
+            batch_size: Some(project.ideas.len().min(8)),
+            peak_step: None,
+            seed: 42,
+            finalization: Finalization::LastEpochMean,
+        },
+    )
+    .map_err(|error| OrchardError::Analysis(error.to_string()))?;
+
+    let descendant_counts = descendant_counts(project);
+    let mut signature_counts = BTreeMap::<String, usize>::new();
+    for item in &project.ideas {
+        *signature_counts.entry(source_signature(item)).or_default() += 1;
+    }
+    let mut weights = vec![0.0_f64; cluster_count];
+    let mut family_ideas = vec![Vec::new(); cluster_count];
+    for (index, item) in project.ideas.iter().enumerate() {
+        let family = model.assignments[index];
+        let copies = signature_counts[&source_signature(item)] as f64;
+        let descendants = descendant_counts.get(&item.id).copied().unwrap_or(0) as f64;
+        weights[family] += 1.0 / (copies * (1.0 + descendants * 0.5));
+        family_ideas[family].push(item.id.clone());
+    }
+    let total: f64 = weights.iter().sum();
+    let entropy = weights
+        .iter()
+        .filter(|weight| **weight > 0.0)
+        .map(|weight| {
+            let share = *weight / total;
+            -share * share.ln()
+        })
+        .sum::<f64>();
+    // A semantic cluster cannot count as independent breadth when every member
+    // descends from the same declared evidence reservoir.
+    let effective_families = entropy.exp().min(signature_counts.len() as f64);
+    let semantic_families = weights.iter().filter(|weight| **weight > 0.0).count();
+    let breadth_ratio = effective_families / semantic_families as f64;
+    let renewal_required = breadth_ratio < 0.8;
+    let families = family_ideas
+        .iter()
+        .enumerate()
+        .filter(|(_, ids)| !ids.is_empty())
+        .map(|(id, ids)| Family {
+            id,
+            label: project
+                .ideas
+                .iter()
+                .find(|item| item.id == ids[0])
+                .map_or_else(|| "Unlabeled family".to_owned(), |item| item.title.clone()),
+            idea_ids: ids.clone(),
+            weighted_share: weights[id] / total,
+        })
+        .collect();
+    let (renewal_path, renewal_target) = renewal_route(project)?;
+    let (nodes, edges) = visualization(project, &model.assignments, &renewal_path);
+    let baseline_unique_titles = project
+        .ideas
+        .iter()
+        .map(|item| item.title.to_lowercase())
+        .collect::<BTreeSet<_>>()
+        .len();
+    let summary = if renewal_required {
+        format!("{baseline_unique_titles} titles compress to {effective_families:.1} effective families. Follow the glowing root to renew the canopy.")
+    } else {
+        format!("The canopy holds {effective_families:.1} effective families across {semantic_families} semantic clusters.")
+    };
+    let mut result = Analysis {
+        contract_version: CONTRACT_VERSION.to_owned(),
+        project_name: project.name.clone(),
+        baseline_unique_titles,
+        semantic_families,
+        effective_families,
+        breadth_ratio,
+        renewal_required,
+        summary,
+        families,
+        nodes,
+        edges,
+        renewal_path,
+        renewal_target,
+        model_mse: model.mse,
+        receipt: String::new(),
+    };
+    result.receipt = receipt(project, &result)?;
+    Ok(result)
+}
+
+fn feature_vector(text: &str) -> Vec<f32> {
+    let mut vector = vec![0.0_f32; FEATURE_DIMENSIONS];
+    let normalized = text
+        .chars()
+        .map(|character| {
+            if character.is_alphanumeric() {
+                character.to_ascii_lowercase()
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>();
+    let tokens: Vec<_> = normalized.split_whitespace().collect();
+    for token in &tokens {
+        add_feature(&mut vector, token, 1.0);
+    }
+    for pair in tokens.windows(2) {
+        add_feature(&mut vector, &format!("{}:{}", pair[0], pair[1]), 0.65);
+    }
+    let norm = vector.iter().map(|value| value * value).sum::<f32>().sqrt();
+    if norm > 0.0 {
+        vector.iter_mut().for_each(|value| *value /= norm);
+    }
+    vector
+}
+
+fn add_feature(vector: &mut [f32], token: &str, weight: f32) {
+    let digest = blake3::hash(token.as_bytes());
+    let bytes = digest.as_bytes();
+    let index = usize::from(bytes[0]) % vector.len();
+    let sign = if bytes[1] & 1 == 0 { 1.0 } else { -1.0 };
+    vector[index] += sign * weight;
+}
+
+fn source_signature(item: &Idea) -> String {
+    let mut values = item.source_ids.clone();
+    values.sort();
+    values.join("|")
+}
+
+fn descendant_counts(project: &Project) -> HashMap<String, usize> {
+    let mut counts = HashMap::new();
+    for link in &project.ancestry {
+        *counts.entry(link.parent_idea_id.clone()).or_default() += 1;
+    }
+    counts
+}
+
+fn renewal_route(project: &Project) -> Result<(Vec<String>, Option<String>), OrchardError> {
+    let selected = project
+        .ideas
+        .iter()
+        .find(|item| item.id == project.selected_idea_id)
+        .ok_or_else(|| OrchardError::Analysis("selected idea vanished".to_owned()))?;
+    let used_categories: BTreeSet<&str> = project
+        .sources
+        .iter()
+        .filter(|source| selected.source_ids.contains(&source.id))
+        .map(|source| source.category.as_str())
+        .collect();
+    let candidates: Vec<usize> = project
+        .sources
+        .iter()
+        .enumerate()
+        .filter(|(_, source)| !used_categories.contains(source.category.as_str()))
+        .map(|(index, _)| index)
+        .collect();
+    if candidates.is_empty() {
+        return Ok((Vec::new(), None));
+    }
+    let start = project
+        .sources
+        .iter()
+        .position(|source| selected.source_ids.contains(&source.id))
+        .unwrap_or(0);
+    let mut solver = SimpleBMSSP::new(project.sources.len());
+    for (from_index, from) in project.sources.iter().enumerate() {
+        for (to_index, to) in project.sources.iter().enumerate() {
+            if from_index != to_index {
+                let novelty_penalty = if from.category == to.category {
+                    5.0
+                } else {
+                    0.5
+                };
+                solver.add_edge(
+                    from_index,
+                    to_index,
+                    f64::from(to.renewal_cost) + novelty_penalty,
+                );
+            }
+        }
+    }
+    solver.compute(start);
+    let target = candidates
+        .into_iter()
+        .min_by(|left, right| {
+            solver
+                .get_distance(*left)
+                .total_cmp(&solver.get_distance(*right))
+        })
+        .ok_or_else(|| OrchardError::Analysis("no renewal target".to_owned()))?;
+    let path = solver
+        .get_path(target)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|index| project.sources[index].id.clone())
+        .collect();
+    Ok((path, Some(project.sources[target].id.clone())))
+}
+
+fn visualization(
+    project: &Project,
+    assignments: &[usize],
+    renewal_path: &[String],
+) -> (Vec<VisualNode>, Vec<VisualEdge>) {
+    let mut nodes = Vec::new();
+    for (index, item) in project.ideas.iter().enumerate() {
+        nodes.push(VisualNode {
+            id: item.id.clone(),
+            label: item.title.clone(),
+            node_type: "idea".to_owned(),
+            family: Some(assignments[index]),
+            x: 12.0 + (index as f64 + 0.5) * 76.0 / project.ideas.len() as f64,
+            y: 22.0 + (assignments[index] as f64 % 3.0) * 10.0,
+            selected: item.id == project.selected_idea_id,
+        });
+    }
+    for (index, source) in project.sources.iter().enumerate() {
+        nodes.push(VisualNode {
+            id: source.id.clone(),
+            label: source.label.clone(),
+            node_type: "source".to_owned(),
+            family: None,
+            x: 12.0 + (index as f64 + 0.5) * 76.0 / project.sources.len() as f64,
+            y: 78.0,
+            selected: false,
+        });
+    }
+    let mut edges = Vec::new();
+    for item in &project.ideas {
+        for source_id in &item.source_ids {
+            edges.push(VisualEdge {
+                from: source_id.clone(),
+                to: item.id.clone(),
+                edge_type: "root".to_owned(),
+                highlighted: renewal_path.contains(source_id),
+            });
+        }
+    }
+    for link in &project.ancestry {
+        edges.push(VisualEdge {
+            from: link.parent_idea_id.clone(),
+            to: link.child_idea_id.clone(),
+            edge_type: "ancestry".to_owned(),
+            highlighted: false,
+        });
+    }
+    for pair in renewal_path.windows(2) {
+        edges.push(VisualEdge {
+            from: pair[0].clone(),
+            to: pair[1].clone(),
+            edge_type: "renewal".to_owned(),
+            highlighted: true,
+        });
+    }
+    (nodes, edges)
+}
+
+fn canonical_project(project: &Project) -> Result<Vec<u8>, OrchardError> {
+    let mut canonical = project.clone();
+    canonical
+        .ideas
+        .sort_by(|left, right| left.id.cmp(&right.id));
+    canonical
+        .sources
+        .sort_by(|left, right| left.id.cmp(&right.id));
+    canonical.ancestry.sort_by(|left, right| {
+        (&left.parent_idea_id, &left.child_idea_id)
+            .cmp(&(&right.parent_idea_id, &right.child_idea_id))
+    });
+    serde_json::to_vec(&canonical).map_err(|error| OrchardError::Invalid(error.to_string()))
+}
+
+pub(crate) fn receipt(project: &Project, analysis: &Analysis) -> Result<String, OrchardError> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(&canonical_project(project)?);
+    hasher.update(&analysis.effective_families.to_le_bytes());
+    hasher.update(&(analysis.semantic_families as u64).to_le_bytes());
+    hasher.update(&[u8::from(analysis.renewal_required)]);
+    Ok(hasher.finalize().to_hex().to_string())
+}
+
+pub(crate) fn canonical_json(project: &Project) -> Result<String, OrchardError> {
+    String::from_utf8(canonical_project(project)?)
+        .map_err(|error| OrchardError::Invalid(error.to_string()))
+}
