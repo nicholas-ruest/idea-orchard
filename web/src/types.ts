@@ -60,7 +60,7 @@ export interface Family {
 export interface VisualNode {
   id: string;
   label: string;
-  nodeType: "idea" | "source" | "category";
+  nodeType: string;
   family: number | null;
   x: number;
   y: number;
@@ -70,7 +70,7 @@ export interface VisualNode {
 export interface VisualEdge {
   from: string;
   to: string;
-  edgeType: "root" | "ancestry" | "renewal";
+  edgeType: string;
   highlighted: boolean;
 }
 
@@ -93,9 +93,11 @@ export interface Analysis {
   receipt: string;
 }
 
-export interface Bundle {
+export interface MutationResult {
   project: Project;
   analysis: Analysis;
   snapshot: string;
   revision: RevisionInfo;
 }
+
+export type Bundle = MutationResult;

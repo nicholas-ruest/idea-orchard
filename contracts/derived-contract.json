@@ -1,0 +1,17 @@
+{
+  "contractVersion": "idea-orchard.v2",
+  "generator": "schemars-1.2.3",
+  "interfaces": {
+    "Analysis": {"baselineUniqueTitles":"number","breadthRatio":"number","contractVersion":"string","edges":"VisualEdge[]","effectiveFamilies":"number","families":"Family[]","modelMse":"number","nodes":"VisualNode[]","projectName":"string","receipt":"string","renewalCost":"number | null","renewalPath":"string[]","renewalRequired":"boolean","renewalTarget":"string | null","semanticFamilies":"number","summary":"string"},
+    "Ancestry": {"childIdeaId":"string","parentIdeaId":"string"},
+    "DecisionRecord": {"action":"string","commandHash":"string","commandJson":"string","occurredAt":"string","sequence":"number"},
+    "Family": {"id":"number","ideaIds":"string[]","label":"string","weightedShare":"number"},
+    "Idea": {"assumptions":"string[]","body":"string","createdAt":"string","evidenceKind":"\"authored\" | \"observed\" | \"synthetic\" | \"inferred\"","id":"string","sourceIds":"string[]","title":"string"},
+    "MutationResult": {"analysis":"Analysis","project":"Project","revision":"RevisionInfo","snapshot":"string"},
+    "Project": {"ancestry":"Ancestry[]","history":"DecisionRecord[]","ideas":"Idea[]","name":"string","schema":"string","selectedIdeaId":"string","sources":"Source[]","updatedAt":"string"},
+    "RevisionInfo": {"automergeChanges":"number","decisionRecords":"number","heads":"string[]"},
+    "Source": {"category":"string","contentHash":"string","id":"string","label":"string","observedAt":"string","renewalCost":"number","url":"string"},
+    "VisualEdge": {"edgeType":"string","from":"string","highlighted":"boolean","to":"string"},
+    "VisualNode": {"family":"number | null","id":"string","label":"string","nodeType":"string","selected":"boolean","x":"number","y":"number"}
+  }
+}

@@ -80,7 +80,7 @@ npm ci
 npm run dev
 ```
 
-`scripts/validate.sh` first rejects a dirty worktree before creating its ignored evidence directory, records the exact HEAD, then runs Rust formatting; warning-denied all-target/all-feature Clippy; all-feature tests; release build; warning-free docs; clean workspace packaging; forbidden-unsafe scan; RustSec; calibration and held-out evidence; frozen frontend install; WASM build; strict typecheck; lint; unit tests; production build; browser journeys; production dependency audit; structural contract drift; language inventory; and SHA-256 evidence manifests.
+`scripts/validate.sh` first rejects a dirty worktree before creating its ignored evidence directory, records the exact HEAD, then runs Rust formatting; warning-denied all-target/all-feature Clippy; all-feature tests; release build; warning-free docs; clean workspace packaging; forbidden-unsafe scan; RustSec; calibration and held-out evidence; frozen frontend install; WASM build; strict typecheck; lint; unit tests; production build; browser journeys; production dependency audit; Schemars-derived Rust-to-TypeScript contract drift; language inventory; and SHA-256 evidence manifests.
 
 ## Language inventory
 

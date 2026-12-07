@@ -11,7 +11,7 @@ Creative teams can produce many lexically distinct proposals that descend from t
 
 Use one Rust domain crate compiled both natively and to WebAssembly. Strict TypeScript renders opaque Rust results and transports opaque snapshot bytes. Rust owns all models, input bounds, state transitions, graph semantics, feature construction, clustering, diversity, route selection, export, and receipts.
 
-The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundle`, `analyze_project`, and `mutate_snapshot`. Every response declares `idea-orchard.v2`; a generated runtime-shape fixture plus TypeScript field check detects structural drift.
+The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundle`, `analyze_project`, and `mutate_snapshot`. Every response declares `idea-orchard.v2`. `JsonSchema` derives live on the actual exported Rust models; a checked Schemars-derived contract plus exact TypeScript ownership/type parser detects drift. Rust and negative parser regressions bind `Source.contentHash` specifically.
 
 ## Invariants
 

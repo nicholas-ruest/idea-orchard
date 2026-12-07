@@ -1,5 +1,5 @@
 const fs = require("node:fs");
-const manifest = JSON.parse(fs.readFileSync("contracts/runtime-shape.json", "utf8")).interfaces;
+const manifest = JSON.parse(fs.readFileSync("contracts/derived-contract.json", "utf8")).interfaces;
 const source = fs.readFileSync("web/src/types.ts", "utf8");
 
 function parseInterfaces(text) {

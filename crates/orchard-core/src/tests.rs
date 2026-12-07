@@ -133,6 +133,14 @@ fn command_hash_is_lowercase_hex_and_bound_to_canonical_command() {
 }
 
 #[test]
+fn derived_schema_binds_source_content_hash_name_and_type() {
+    let schema = serde_json::to_value(schemars::schema_for!(crate::Source)).expect("schema");
+    let properties = schema["properties"].as_object().expect("source properties");
+    assert_eq!(properties["contentHash"]["type"], "string");
+    assert!(!properties.contains_key("commandHash"));
+}
+
+#[test]
 fn renewal_route_crosses_multiple_typed_topology_nodes() {
     let analysis = analyze(&seed_project()).expect("analysis");
     assert!(analysis.renewal_path.len() >= 4);
