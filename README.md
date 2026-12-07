@@ -1,105 +1,154 @@
-# Idea Orchard
+<div align="center">
 
-**Grow genuinely different creative options instead of mistaking paraphrases for a rich idea pool.** Idea Orchard is a no-login, local-first studio for product and brand teams. Plant proposals, connect each to its evidence roots, then watch an interactive canopy reveal semantic families, shared ancestry, depleted breadth, and the lowest-cost route toward an underused source reservoir.
+# 🌳 Idea Orchard
 
-The app is a creative workspace—not an originality detector, governance console, or automated decision-maker. All analysis runs in Rust/WebAssembly in the browser. Nothing is uploaded.
+### Grow options, not echoes.
+
+**A private, local-first creative studio that shows when a room full of ideas is really one idea wearing different clothes.**
+
+[**Open the live application →**](https://nicholas-ruest.github.io/idea-orchard/) · [See the Rust core](crates/orchard-core/src) · [Read the architecture decision](docs/architecture/ADR-0001-rust-first-option-space.md)
+
+![Idea Orchard grows evidence roots into semantic canopies and highlights a route toward missing creative territory](docs/assets/orchard-growth.svg)
+
+</div>
+
+## The problem it solves
+
+Brainstorms often look diverse because the wording changes while the evidence, assumptions, and ancestry stay the same. Idea Orchard turns proposals into a living option-space:
+
+- **Roots** are evidence sources and inspiration reservoirs.
+- **Trunks** are proposals with declared ancestry and assumptions.
+- **Canopies** are semantic families found by the Rust analysis engine.
+- **Vines** expose shared ancestry that would otherwise inflate apparent variety.
+- **The glowing route** shows the lowest-cost path toward evidence the selected idea has not used.
+
+Plant a proposal, connect its evidence, and watch the orchard either broaden or reveal the echo.
+
+![A collapsed set of paraphrases expands after evidence is renewed from a disjoint source family](docs/assets/diversity-recovery.svg)
+
+## Five real runtime integrations
+
+These are not name-drops or optional packages. Each project executes inside the delivered Rust/WASM application, has a tested rejection path, and removes a material capability if deleted.
+
+### Foundational non-Ruvnet open source
+
+> **Honest boundary:** the nightly build classified these three projects as its “enterprise” selections. That classification was too loose. They are real, indispensable runtime OSS, but they are not corporate projects from the NVIDIA, Microsoft, Google, Anthropic, or OpenAI class. Idea Orchard therefore does **not** satisfy that stricter corporate-enterprise requirement; this README does not pretend otherwise.
+
+| Project | Maintainer | License | Pinned release / revision | Code that runs | What it contributes |
+|---|---|---:|---|---|---|
+| [Automerge](https://github.com/automerge/automerge) | Automerge | MIT | `0.12.0` · [`1755d0d`](https://github.com/automerge/automerge/commit/1755d0dbd9a467cb849cf08a5c86e207835f5533) | [`persist.rs`](crates/orchard-core/src/persist.rs#L9) | Versioned local documents, durable heads, restart, old-snapshot replay, and structured decision history |
+| [petgraph](https://github.com/petgraph/petgraph) | petgraph | MIT OR Apache-2.0 | `0.8.3` · [`1629035`](https://github.com/petgraph/petgraph/commit/162903562ce5b00cdba390a0d9c1bb80f1c75bf5) | [`engine.rs`](crates/orchard-core/src/engine.rs#L3) | Ancestry DAG construction and cycle rejection so descendants cannot masquerade as independent ideas |
+| [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) | BLAKE3 team | CC0-1.0 OR Apache-2.0 | `1.8.9` · [`3d2992d`](https://github.com/BLAKE3-team/BLAKE3/commit/3d2992d47ca48a023da9f20dd458d1dadc3ab895) | [`persist.rs`](crates/orchard-core/src/persist.rs#L39) | Stable content identities, command hashes, tamper-evident snapshots, and analysis receipts |
+
+### Official Ruvnet projects
+
+| Project | License | Pinned release / revision | Code that runs | What it contributes |
+|---|---:|---|---|---|
+| [RuVector e-means](https://github.com/ruvnet/RuVector) | MIT | `ruvector-e-means 0.1.0` · [`9864a65`](https://github.com/ruvnet/RuVector/commit/9864a652719b2e922336118542a7a012477a0f22) | [`engine.rs`](crates/orchard-core/src/engine.rs#L313) | Seeded clustering of bounded semantic vectors into visible idea families |
+| [BMSSP](https://github.com/ruvnet/bmssp) | MIT | `v1.0.1` · [`7008b46`](https://github.com/ruvnet/bmssp/commit/7008b461feae307dff1b240107f38a7ed8419f6c) | [`engine.rs`](crates/orchard-core/src/engine.rs#L551) | Minimum-cost multi-hop route from the selected family to an unused evidence reservoir |
+
+![Live data moving through the five external Rust runtime integrations](docs/assets/runtime-integrations.svg)
+
+### What disappears if an integration is removed
+
+| Remove | Product capability lost | Exercised rejection path |
+|---|---|---|
+| Automerge | revisions, restart, old-snapshot replay | corrupt Automerge bytes preserve the last accepted state |
+| petgraph | trustworthy ancestry discounting | cycles and dangling identities are rejected |
+| BLAKE3 | deterministic evidence identity | modified payload/receipt pairs fail closed |
+| RuVector e-means | semantic collapse detection | bad dimensions and non-finite vectors are rejected |
+| BMSSP | actionable renewal routes | unreachable and out-of-range paths abstain safely |
 
 ## Product journey
 
-1. Start from the honest no-project screen, then open the seeded Harbor Market workshop.
-2. Select an idea in the canopy to see its evidence roots.
-3. Follow the glowing multi-hop route across typed reservoirs, then use its target root.
-4. Plant a new idea from that root and watch the effective-family count change.
-5. Export an opaque, hash-bound `.orchard` snapshot; reload or import it later.
+1. Open an empty local workspace or load the seeded Harbor Market workshop.
+2. Select a proposal in the canopy and trace its evidence roots.
+3. Inspect effective family count—not just raw card count.
+4. Follow the highlighted renewal path toward an unused source reservoir.
+5. Plant a proposal from that source and watch the canopy broaden.
+6. Export a hash-bound `.orchard` snapshot and restore it later.
 
-![Desktop Idea Orchard customer workflow](docs/assets/idea-orchard-desktop.png)
+<table>
+  <tr>
+    <td><img src="docs/assets/idea-orchard-desktop.png" alt="Idea Orchard desktop workflow with roots, trunks, canopies, and renewal route"></td>
+    <td width="34%"><img src="docs/assets/idea-orchard-mobile.png" alt="Idea Orchard responsive mobile workflow"></td>
+  </tr>
+</table>
 
-![Mobile Idea Orchard customer workflow](docs/assets/idea-orchard-mobile.png)
+## Rust owns the meaning
 
-## Architecture
+All domain behavior runs in Rust compiled to WebAssembly: validation, limits, state transitions, semantic feature hashing, e-means clustering, ancestry discounting, Hill–Shannon diversity, routing, deterministic layout, persistence, canonical export, and receipts.
 
-```mermaid
-flowchart LR
-  UI[Strict TypeScript\npresentation only] -->|JSON commands| WASM[orchard-wasm\nthin generated bridge]
-  WASM --> CORE[orchard-core\nvalidation + state + analysis]
-  CORE --> AM[Automerge\nversioned snapshots]
-  CORE --> PG[petgraph\nancestry DAG]
-  CORE --> RV[RuVector e-means\nsemantic families]
-  CORE --> BM[ruvnet/bmssp\nrenewal route]
-  CORE --> B3[BLAKE3\nreceipts]
-  UI -->|opaque bytes only| LS[(browser storage)]
+Strict TypeScript owns rendering, accessibility, keyboard/pointer interaction, file selection, and opaque browser storage. If WASM fails, the application stops explicitly—there is no TypeScript fallback that quietly changes the result.
+
+![The local-first command and evidence loop from user interaction through Rust WASM to durable receipt](docs/assets/local-first-loop.svg)
+
+```text
+interaction
+    │ strict typed command
+    ▼
+Rust/WASM ── validate ── stage mutation ── analyze ── receipt
+    │              │                           │
+    │              └── reject → keep last accepted snapshot
+    ▼
+Automerge bytes in local browser storage — never uploaded
 ```
 
-Rust owns domain models, bounds, validation, state transitions, feature hashing, clustering, ancestry discounting, Hill–Shannon diversity, routing, deterministic layout, canonical export, and receipts. TypeScript owns accessible rendering, focus/keyboard interaction, file selection, and opaque browser persistence. If WASM fails, the UI stops explicitly; there is no TypeScript semantic fallback.
+## Frontier mechanism, honestly tested
 
-## Frontier mechanism and falsification
+Idea Orchard implements **ancestry-discounted semantic Hill diversity with renewal routing**:
 
-The candidate mechanism is **ancestry-discounted semantic Hill diversity with renewal routing**:
+1. Bounded text becomes normalized signed word/bigram feature vectors.
+2. Seeded RuVector e-means forms semantic families.
+3. Shared declared ancestry discounts descendants that would inflate breadth.
+4. Hill–Shannon diversity reports the effective—not cosmetic—family count.
+5. Below the calibrated 80% retained-breadth threshold, BMSSP finds a minimum-cost path to an unused evidence category.
 
-- bounded text becomes normalized signed word/bigram feature vectors;
-- seeded RuVector e-means forms semantic families;
-- a family cannot count as independent breadth beyond its distinct declared source signatures;
-- Hill–Shannon effective family count measures the remaining option stock;
-- a trigger fires below 80% retained breadth;
-- BMSSP finds a minimum-cost multi-hop path through source and typed reservoir nodes to a category the selected idea has not used.
+Selection and evaluation are disjoint. Twelve calibration fixtures freeze the threshold; 24 separately seeded held-out fixtures test 8 genuinely broad sets, 8 lexical-collapse sets, and 8 shared-ancestry collapses.
 
-Complexity is `O(text)` for feature hashing, `O(N × K × D × I)` for e-means, `O(V + E)` for graph validation, and worst-case `O(VE)` for the selected Bellman–Ford BMSSP implementation.
+| Held-out result | Exact-title baseline | Orchard mechanism | Required gate |
+|---|---:|---:|---:|
+| Collapse F1 | 0.00 | **1.00** | ≥ 0.85 |
+| F1 improvement | — | **+1.00** | ≥ 0.25 |
+| False positives on broad sets | — | **0.00** | ≤ 0.10 |
 
-The checked `calibration-v2` run contains 12 explicit fixtures whose content, source assignments, and ancestry are stored independently from expected labels. It evaluates the declared `[0.65, 0.70, 0.75, 0.80, 0.85]` grid, freezes 0.80 by the documented best-F1/lowest-FPR/closest-to-0.80 tie rule, and records 32 dimensions, cluster cap 4, and model seed 42. The disjoint `held-out-v2` evaluation consumes that compiled constant across 24 separately named fixtures: 8 broad, 8 lexical-collapse cases with varied source IDs, and 8 lineage cases whose ancestry chain drives collapse. Both reports emit content digests, assignments, topology, ratios, predictions, and labels separately.
+This synthetic benchmark demonstrates the bounded mechanism. It does **not** prove originality, creativity, market demand, factual quality, or performance on real teams.
 
-| Measure | Baseline: exact-title uniqueness | Candidate |
-|---|---:|---:|
-| Collapse F1 | 0.00 | **1.00** |
-| F1 gain | — | **+1.00** |
-| Broad-set false-positive rate | — | **0.00** |
-| Gate | F1 ≥ 0.85; gain ≥ 0.25; FPR ≤ 0.10 | **pass** |
+## Run it locally
 
-Run selection evidence with `cargo run -p orchard-core --example calibration_benchmark` and evaluation evidence with `cargo run -p orchard-core --example held_out_benchmark`. These authored synthetic fixtures demonstrate a bounded mechanism and do not establish performance on real creative teams.
-
-## Runtime integrations
-
-Every selected project has a success and rejection test in `orchard-core`.
-
-| Project | Organization | License | Pinned revision/version | Indispensable runtime role | Capability lost without it |
-|---|---|---|---|---|---|
-| Automerge | automerge | MIT | 0.12.0; tag commit `1755d0dbd9a467cb849cf08a5c86e207835f5533` | persistent versioned document heads, structured decision history, restart, and deterministic replay | durable revisions, old-snapshot replay, and auditable decisions |
-| petgraph | petgraph | MIT OR Apache-2.0 | 0.8.3; `162903562ce5b00cdba390a0d9c1bb80f1c75bf5` | ancestry DAG and cycle rejection | trustworthy ancestry discounting |
-| BLAKE3 | BLAKE3-team | CC0-1.0 OR Apache-2.0 | 1.8.9; `3d2992d47ca48a023da9f20dd458d1dadc3ab895` | canonical project and analysis receipts | deterministic evidence identity |
-| RuVector e-means | ruvnet/RuVector | MIT | 0.1.0; `9864a652719b2e922336118542a7a012477a0f22` | seeded semantic-family clustering | semantic collapse detection |
-| bmssp | ruvnet/bmssp | MIT | v1.0.1; `7008b461feae307dff1b240107f38a7ed8419f6c` | minimum-cost source-renewal route | actionable replenishment path |
-
-Success/rejection coverage includes increasing Automerge history/old snapshot replay/corrupt bytes, petgraph valid DAG/cycle, BLAKE3 stable/tampered content, RuVector deterministic fit/bad dimensions, and BMSSP reachable/unreachable/out-of-range paths.
-
-## Build and verification
-
-Requirements: Rust 1.90+ (the repository pins 1.99.1), Node 22+, npm 10+, `wasm-pack`, `cargo-audit`, and the `wasm32-unknown-unknown` target.
+Requirements: Rust 1.90+ (the repository pins 1.99.1), Node 22+, npm 10+, `wasm-pack`, `cargo-audit`, and `wasm32-unknown-unknown`.
 
 ```bash
+git clone https://github.com/nicholas-ruest/idea-orchard.git
+cd idea-orchard
 npm ci
 ./scripts/validate.sh
 npm run dev
 ```
 
-`scripts/validate.sh` first rejects a dirty worktree before creating its ignored evidence directory, records the exact HEAD, then runs Rust formatting; warning-denied all-target/all-feature Clippy; all-feature tests; release build; warning-free docs; clean workspace packaging; forbidden-unsafe scan; RustSec; calibration and held-out evidence; frozen frontend install; WASM build; strict typecheck; lint; unit tests; production build; browser journeys; production dependency audit; Schemars-derived Rust-to-TypeScript contract drift; language inventory; and SHA-256 evidence manifests.
+The one validation command runs formatting, warning-denied Clippy, 22 Rust tests, release/docs/package/unsafe/RustSec gates, disjoint frontier benchmarks, frozen frontend install, WASM and production builds, strict types/lint/unit tests, 18 desktop/mobile browser journeys, dependency audit, Rust-derived contract drift, language inventory, and SHA-256 evidence manifests.
 
-## Language inventory
+## Privacy and failure boundaries
 
-Run `./scripts/language-inventory.sh` for reproducible, computed production/test/evidence/presentation/runtime-JavaScript/tooling-JavaScript/generated/vendored/documentation counts, the actual Rust share of all first-party code, and the separately computed Rust share of domain logic. Generated wasm-bindgen JavaScript and WASM bytes are separate. There is no handwritten runtime JavaScript; the checked contract parser is tooling JavaScript. TypeScript is explicitly presentation and interaction code, while all domain logic remains Rust.
+- No account, server, cookies, analytics, telemetry, or upload API.
+- Snapshots remain opaque Automerge bytes in browser storage.
+- Imports are bounded before read and revalidated inside Rust.
+- Mutations run against a staged clone; rejected input cannot replace accepted state.
+- Every proposal preserves source IDs, timestamp, evidence class, assumptions, and content identity.
+- Exported files may contain private creative material; users control where they go.
 
-## Provenance, privacy, and security
+## Limits
 
-- Inputs are classified as authored, observed, synthetic, or inferred; the seed is authored and clearly says it is not customer-validated.
-- Every idea preserves identity, timestamp, source IDs, assumptions, and a content-bound receipt; every source has its own validated BLAKE3 content hash.
-- Every accepted command updates the loaded Automerge document rather than rebuilding it, preserving heads and increasing change depth. Its structured decision record stores sequence, action, time, canonical command JSON, and a recomputed lowercase-hex command hash; replay from the same snapshot is deterministic and old snapshots remain readable.
-- Imports are rejected before read above 1 MiB in the browser and again above the Rust snapshot bound; malformed base64, Automerge bytes, JSON, hashes, IDs, references, cycles, counts, and text bounds fail closed.
-- Mutations operate on a staged clone. Rejected input never replaces the last accepted local snapshot.
-- No network API, cookie, account, analytics, telemetry, or server persistence is used. The Google font request is decorative only; system fonts remain usable if blocked.
-- Exported snapshots can contain user-authored creative material. Users control where those files go.
+Feature hashing is a compact deterministic representation, not a language model. Sparse or multilingual text, weak source declarations, authored route costs, small samples, seed sensitivity, and hash collisions can distort families and routes. A highlighted route is a prompt to seek disjoint evidence—not an instruction to adopt an idea.
 
-## Limits and non-claims
+## Evidence and documentation
 
-Feature hashing is a compact deterministic representation, not a language model. Small samples, multilingual text, sparse descriptions, weak source declarations, authored cost values, hash collisions, and seed sensitivity can distort families or routes. The app does **not** prove originality, truth, independence, representativeness, factual quality, customer demand, legal clearance, or causal diversity. A highlighted route is a prompt to seek disjoint evidence, not an instruction to adopt an idea.
+- [Architecture decision](docs/architecture/ADR-0001-rust-first-option-space.md)
+- [Enterprise and Ruvnet candidate screen](docs/research/candidate-screen.md)
+- [Exact-SHA validation run](https://github.com/nicholas-ruest/idea-orchard/actions/runs/47743574735)
+- [Exact-SHA deployment run](https://github.com/nicholas-ruest/idea-orchard/actions/runs/47744111825)
+- Reproducible language inventory: `./scripts/language-inventory.sh`
 
 ## License
 
-Idea Orchard is released under the [MIT License](LICENSE). Third-party projects retain their own licenses.
+Idea Orchard is released under the [MIT License](LICENSE). Every dependency retains its own license.
