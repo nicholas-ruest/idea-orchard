@@ -8,7 +8,8 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await page.goto("./");
-  if (testInfo.title.includes("loading state")) return;
+  if (testInfo.title.includes("loading state") || testInfo.title.includes("empty customer state")) return;
+  await page.getByRole("button", { name: "Start seeded sample" }).click();
   await page.getByRole("button", { name: "Start fresh" }).click();
 });
 
@@ -16,6 +17,16 @@ test("loading state is explicit and busy", async ({ page }) => {
   const loading = page.locator(".loading-shell");
   await expect(loading).toHaveAttribute("aria-busy", "true");
   await expect(loading).toContainText("Loading the Rust canopy engine");
+  await expect(page.getByRole("heading", { name: /guided Harbor Market workshop/i })).toBeVisible();
+});
+
+test("empty customer state offers an accessible seeded start", async ({ page }) => {
+  await expect(page.getByText("No orchard yet")).toBeVisible();
+  const start = page.getByRole("button", { name: "Start seeded sample" });
+  await expect(start).toBeVisible();
+  await start.focus();
+  await expect(start).toBeFocused();
+  await start.press("Enter");
   await expect(page.getByRole("heading", { name: /five ideas are really one/i })).toBeVisible();
 });
 

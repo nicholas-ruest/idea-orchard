@@ -27,7 +27,7 @@ The stable interface is JSON over four WASM calls: `seed_bundle`, `restore_bundl
 
 ## Provenance and persistence
 
-Automerge holds canonical project JSON, its BLAKE3 receipt, and a structured list of decision maps. Browser storage never interprets those bytes. Source identity, category, URL, observed timestamp, authored renewal cost, source hash, idea timestamp, assumptions, evidence kind, and ordered command history survive export/import and restart. Native tests prove deterministic replay and inspect the structured history object.
+Automerge holds canonical project JSON, its BLAKE3 receipt, and a structured list of decision maps. Each accepted mutation loads and updates the existing document, preserving heads and increasing change depth rather than recreating an envelope. Browser storage never interprets those bytes. Source identity, category, URL, observed timestamp, authored renewal cost, source hash, idea timestamp, assumptions, evidence kind, and ordered command history survive export/import and restart. Native tests prove deterministic replay, old-snapshot replay, increasing revisions, and structured history. The product does not claim or expose collaborative branch merging.
 
 ## Frontier research
 

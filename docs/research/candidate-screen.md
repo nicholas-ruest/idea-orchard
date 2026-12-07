@@ -6,7 +6,7 @@ Primary repositories were checked during the bounded preflight. Cedar and Regoru
 
 | Project | Organization | License | Result |
 |---|---|---|---|
-| Automerge | automerge | MIT | selected: durable mergeable state |
+| Automerge | automerge | MIT | selected: durable versioned local state |
 | petgraph | petgraph | MIT/Apache-2.0 | selected: ancestry topology |
 | BLAKE3 | BLAKE3-team | CC0/Apache-2.0 | selected: receipts |
 | arrow-rs | Apache | Apache-2.0 | eligible; unnecessary browser footprint |

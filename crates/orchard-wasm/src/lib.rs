@@ -2,7 +2,7 @@
 
 //! Thin JSON WebAssembly transport. Domain semantics remain in `orchard-core`.
 
-use orchard_core::{analyze, mutate, restore, seed_project, snapshot, Command};
+use orchard_core::{analyze, mutate, restore, revision, seed_project, snapshot, Command};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
@@ -16,10 +16,12 @@ pub fn seed_bundle() -> Result<String, JsError> {
     let project = seed_project();
     let analysis = analyze(&project).map_err(js_error)?;
     let encoded = snapshot(&project).map_err(js_error)?;
+    let revision = revision(&encoded).map_err(js_error)?;
     serde_json::to_string(&json!({
         "project": project,
         "analysis": analysis,
         "snapshot": encoded,
+        "revision": revision,
     }))
     .map_err(js_error)
 }
@@ -35,10 +37,12 @@ pub fn analyze_project(project_json: &str) -> Result<String, JsError> {
 pub fn restore_bundle(encoded: &str) -> Result<String, JsError> {
     let project = restore(encoded).map_err(js_error)?;
     let analysis = analyze(&project).map_err(js_error)?;
+    let revision = revision(encoded).map_err(js_error)?;
     serde_json::to_string(&json!({
         "project": project,
         "analysis": analysis,
         "snapshot": encoded,
+        "revision": revision,
     }))
     .map_err(js_error)
 }

@@ -1,10 +1,11 @@
-use automerge::{transaction::Transactable, AutoCommit, ReadDoc, ROOT};
+use automerge::{AutoCommit, ReadDoc, ROOT};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use bmssp_rust::SimpleBMSSP;
 use ruvector_e_means::{fit, Config};
 
 use crate::{
-    analyze, mutate, restore, seed_project, snapshot, validate, Ancestry, Command, OrchardError,
+    analyze, mutate, restore, revision, seed_project, snapshot, validate, Ancestry, Command,
+    OrchardError,
 };
 
 #[test]
@@ -79,41 +80,56 @@ fn bmssp_returns_reachable_and_unreachable_routes() {
 }
 
 #[test]
-fn automerge_merges_independent_fields_and_rejects_garbage() {
-    let mut base = AutoCommit::new();
-    base.put(ROOT, "name", "orchard").expect("base put");
-    let mut left = base.fork();
-    let mut right = base.fork();
-    left.put(ROOT, "left", "customer").expect("left put");
-    right.put(ROOT, "right", "craft").expect("right put");
-    left.merge(&mut right).expect("merge");
-    assert!(left.get(ROOT, "left").expect("get").is_some());
-    assert!(left.get(ROOT, "right").expect("get").is_some());
+fn automerge_rejects_garbage() {
     assert!(AutoCommit::load(b"not-an-automerge-document").is_err());
 }
 
 #[test]
 fn product_history_is_structured_and_replay_is_deterministic() {
     let original = snapshot(&seed_project()).expect("snapshot");
+    let original_revision = revision(&original).expect("original revision");
     let command = Command::SelectIdea {
         idea_id: "idea-chef-radio".to_owned(),
     };
     let first = mutate(&original, command.clone()).expect("first replay");
     let second = mutate(&original, command).expect("second replay");
     assert_eq!(first.snapshot, second.snapshot);
+    assert!(first.revision.automerge_changes > original_revision.automerge_changes);
+    assert_ne!(first.revision.heads, original_revision.heads);
+    assert_eq!(restore(&original).expect("old snapshot").history.len(), 1);
     assert_eq!(first.project.history, second.project.history);
     assert_eq!(
         first.project.history.last().expect("history").action,
         "select-idea"
     );
 
-    let bytes = BASE64.decode(first.snapshot).expect("decode");
+    let bytes = BASE64.decode(&first.snapshot).expect("decode");
     let doc = AutoCommit::load(&bytes).expect("automerge document");
     let (_, history_id) = doc
         .get(ROOT, "history")
         .expect("history read")
         .expect("structured history");
     assert_eq!(doc.length(&history_id), first.project.history.len());
+
+    let next = mutate(
+        &first.snapshot,
+        Command::SelectIdea {
+            idea_id: "idea-tide-table".to_owned(),
+        },
+    )
+    .expect("next mutation");
+    assert!(next.revision.automerge_changes > first.revision.automerge_changes);
+    assert_eq!(next.revision.decision_records, 3);
+}
+
+#[test]
+fn command_hash_is_lowercase_hex_and_bound_to_canonical_command() {
+    let mut project = seed_project();
+    project.history[0].command_hash.make_ascii_uppercase();
+    assert!(validate(&project).is_err());
+    let mut project = seed_project();
+    project.history[0].command_json.push(' ');
+    assert!(validate(&project).is_err());
 }
 
 #[test]

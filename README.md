@@ -6,7 +6,7 @@ The app is a creative workspace—not an originality detector, governance consol
 
 ## Product journey
 
-1. Open the seeded Harbor Market workshop.
+1. Start from the honest no-project screen, then open the seeded Harbor Market workshop.
 2. Select an idea in the canopy to see its evidence roots.
 3. Follow the glowing multi-hop route across typed reservoirs, then use its target root.
 4. Plant a new idea from that root and watch the effective-family count change.
@@ -45,7 +45,7 @@ The candidate mechanism is **ancestry-discounted semantic Hill diversity with re
 
 Complexity is `O(text)` for feature hashing, `O(N × K × D × I)` for e-means, `O(V + E)` for graph validation, and worst-case `O(VE)` for the selected Bellman–Ford BMSSP implementation.
 
-The checked `calibration-v1` run contains 12 explicit fixtures with IDs, seeds, labels, and content digests. It freezes 32 dimensions, cluster cap 4, model seed 42, and the 80% trigger. The disjoint `held-out-v1` evaluation contains 24 separately named and seeded fixtures: 8 broad, 8 lexical-variant collapse, and 8 shared-ancestor collapse. Both reports emit their full fixture evidence; the evaluation result is:
+The checked `calibration-v2` run contains 12 explicit fixtures whose content, source assignments, and ancestry are stored independently from expected labels. It evaluates the declared `[0.65, 0.70, 0.75, 0.80, 0.85]` grid, freezes 0.80 by the documented best-F1/lowest-FPR/closest-to-0.80 tie rule, and records 32 dimensions, cluster cap 4, and model seed 42. The disjoint `held-out-v2` evaluation consumes that compiled constant across 24 separately named fixtures: 8 broad, 8 lexical-collapse cases with varied source IDs, and 8 lineage cases whose ancestry chain drives collapse. Both reports emit content digests, assignments, topology, ratios, predictions, and labels separately.
 
 | Measure | Baseline: exact-title uniqueness | Candidate |
 |---|---:|---:|
@@ -62,13 +62,13 @@ Every selected project has a success and rejection test in `orchard-core`.
 
 | Project | Organization | License | Pinned revision/version | Indispensable runtime role | Capability lost without it |
 |---|---|---|---|---|---|
-| Automerge | automerge | MIT | 0.12.0; tag commit `1755d0dbd9a467cb849cf08a5c86e207835f5533` | structured mergeable decision history, snapshot bytes, deterministic replay | restart/import, auditable decisions, and concurrent merge semantics |
+| Automerge | automerge | MIT | 0.12.0; tag commit `1755d0dbd9a467cb849cf08a5c86e207835f5533` | persistent versioned document heads, structured decision history, restart, and deterministic replay | durable revisions, old-snapshot replay, and auditable decisions |
 | petgraph | petgraph | MIT OR Apache-2.0 | 0.8.3; `162903562ce5b00cdba390a0d9c1bb80f1c75bf5` | ancestry DAG and cycle rejection | trustworthy ancestry discounting |
 | BLAKE3 | BLAKE3-team | CC0-1.0 OR Apache-2.0 | 1.8.9; `3d2992d47ca48a023da9f20dd458d1dadc3ab895` | canonical project and analysis receipts | deterministic evidence identity |
 | RuVector e-means | ruvnet/RuVector | MIT | 0.1.0; `9864a652719b2e922336118542a7a012477a0f22` | seeded semantic-family clustering | semantic collapse detection |
 | bmssp | ruvnet/bmssp | MIT | v1.0.1; `7008b461feae307dff1b240107f38a7ed8419f6c` | minimum-cost source-renewal route | actionable replenishment path |
 
-Success/rejection coverage includes Automerge independent-branch merge/corrupt bytes, petgraph valid DAG/cycle, BLAKE3 stable/tampered content, RuVector deterministic fit/bad dimensions, and BMSSP reachable/unreachable/out-of-range paths.
+Success/rejection coverage includes increasing Automerge history/old snapshot replay/corrupt bytes, petgraph valid DAG/cycle, BLAKE3 stable/tampered content, RuVector deterministic fit/bad dimensions, and BMSSP reachable/unreachable/out-of-range paths.
 
 ## Build and verification
 
@@ -84,13 +84,13 @@ npm run dev
 
 ## Language inventory
 
-Run `./scripts/language-inventory.sh` for reproducible, computed production/test/evidence/presentation/generated/vendored/documentation counts, the actual Rust share of all first-party code, and the separately computed Rust share of domain logic. Generated wasm-bindgen JavaScript and WASM bytes are separate; there is no handwritten JavaScript. TypeScript is explicitly presentation and interaction code, while all domain logic remains Rust.
+Run `./scripts/language-inventory.sh` for reproducible, computed production/test/evidence/presentation/runtime-JavaScript/tooling-JavaScript/generated/vendored/documentation counts, the actual Rust share of all first-party code, and the separately computed Rust share of domain logic. Generated wasm-bindgen JavaScript and WASM bytes are separate. There is no handwritten runtime JavaScript; the checked contract parser is tooling JavaScript. TypeScript is explicitly presentation and interaction code, while all domain logic remains Rust.
 
 ## Provenance, privacy, and security
 
 - Inputs are classified as authored, observed, synthetic, or inferred; the seed is authored and clearly says it is not customer-validated.
 - Every idea preserves identity, timestamp, source IDs, assumptions, and a content-bound receipt; every source has its own validated BLAKE3 content hash.
-- Every accepted command appends a structured Automerge decision-history record with sequence, action, time, and command hash; replay from the same snapshot is deterministic.
+- Every accepted command updates the loaded Automerge document rather than rebuilding it, preserving heads and increasing change depth. Its structured decision record stores sequence, action, time, canonical command JSON, and a recomputed lowercase-hex command hash; replay from the same snapshot is deterministic and old snapshots remain readable.
 - Imports are rejected before read above 1 MiB in the browser and again above the Rust snapshot bound; malformed base64, Automerge bytes, JSON, hashes, IDs, references, cycles, counts, and text bounds fail closed.
 - Mutations operate on a staged clone. Rejected input never replaces the last accepted local snapshot.
 - No network API, cookie, account, analytics, telemetry, or server persistence is used. The Google font request is decorative only; system fonts remain usable if blocked.

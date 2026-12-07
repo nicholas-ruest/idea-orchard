@@ -1,70 +1,33 @@
 {
-  "analysisFields": [
-    "baselineUniqueTitles",
-    "breadthRatio",
-    "contractVersion",
-    "edges",
-    "effectiveFamilies",
-    "families",
-    "modelMse",
-    "nodes",
-    "projectName",
-    "receipt",
-    "renewalCost",
-    "renewalPath",
-    "renewalRequired",
-    "renewalTarget",
-    "semanticFamilies",
-    "summary"
-  ],
   "contractVersion": "idea-orchard.v2",
-  "edgeFields": [
-    "edgeType",
-    "from",
-    "highlighted",
-    "to"
-  ],
-  "historyFields": [
-    "action",
-    "commandHash",
-    "occurredAt",
-    "sequence"
-  ],
-  "ideaFields": [
-    "assumptions",
-    "body",
-    "createdAt",
-    "evidenceKind",
-    "id",
-    "sourceIds",
-    "title"
-  ],
-  "nodeFields": [
-    "family",
-    "id",
-    "label",
-    "nodeType",
-    "selected",
-    "x",
-    "y"
-  ],
-  "projectFields": [
-    "ancestry",
-    "history",
-    "ideas",
-    "name",
-    "schema",
-    "selectedIdeaId",
-    "sources",
-    "updatedAt"
-  ],
-  "sourceFields": [
-    "category",
-    "contentHash",
-    "id",
-    "label",
-    "observedAt",
-    "renewalCost",
-    "url"
-  ]
+  "interfaces": {
+    "Analysis": {
+      "baselineUniqueTitles": "number",
+      "breadthRatio": "number",
+      "contractVersion": "string",
+      "edges": "VisualEdge[]",
+      "effectiveFamilies": "number",
+      "families": "Family[]",
+      "modelMse": "number",
+      "nodes": "VisualNode[]",
+      "projectName": "string",
+      "receipt": "string",
+      "renewalCost": "number | null",
+      "renewalPath": "string[]",
+      "renewalRequired": "boolean",
+      "renewalTarget": "string | null",
+      "semanticFamilies": "number",
+      "summary": "string"
+    },
+    "Ancestry": {"childIdeaId": "string", "parentIdeaId": "string"},
+    "Bundle": {"analysis": "Analysis", "project": "Project", "revision": "RevisionInfo", "snapshot": "string"},
+    "DecisionRecord": {"action": "string", "commandHash": "string", "commandJson": "string", "occurredAt": "string", "sequence": "number"},
+    "Family": {"id": "number", "ideaIds": "string[]", "label": "string", "weightedShare": "number"},
+    "Idea": {"assumptions": "string[]", "body": "string", "createdAt": "string", "evidenceKind": "\"authored\" | \"observed\" | \"synthetic\" | \"inferred\"", "id": "string", "sourceIds": "string[]", "title": "string"},
+    "Project": {"ancestry": "Ancestry[]", "history": "DecisionRecord[]", "ideas": "Idea[]", "name": "string", "schema": "string", "selectedIdeaId": "string", "sources": "Source[]", "updatedAt": "string"},
+    "RevisionInfo": {"automergeChanges": "number", "decisionRecords": "number", "heads": "string[]"},
+    "Source": {"category": "string", "contentHash": "string", "id": "string", "label": "string", "observedAt": "string", "renewalCost": "number", "url": "string"},
+    "VisualEdge": {"edgeType": "\"root\" | \"ancestry\" | \"renewal\"", "from": "string", "highlighted": "boolean", "to": "string"},
+    "VisualNode": {"family": "number | null", "id": "string", "label": "string", "nodeType": "\"idea\" | \"source\" | \"category\"", "selected": "boolean", "x": "number", "y": "number"}
+  }
 }

@@ -25,6 +25,18 @@ export interface DecisionRecord {
   action: string;
   occurredAt: string;
   commandHash: string;
+  commandJson: string;
+}
+
+export interface Ancestry {
+  parentIdeaId: string;
+  childIdeaId: string;
+}
+
+export interface RevisionInfo {
+  automergeChanges: number;
+  decisionRecords: number;
+  heads: string[];
 }
 
 export interface Project {
@@ -33,7 +45,7 @@ export interface Project {
   updatedAt: string;
   ideas: Idea[];
   sources: Source[];
-  ancestry: Array<{ parentIdeaId: string; childIdeaId: string }>;
+  ancestry: Ancestry[];
   selectedIdeaId: string;
   history: DecisionRecord[];
 }
@@ -85,4 +97,5 @@ export interface Bundle {
   project: Project;
   analysis: Analysis;
   snapshot: string;
+  revision: RevisionInfo;
 }

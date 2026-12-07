@@ -1,30 +1,22 @@
-use orchard_core::{analyze, seed_project, CONTRACT_VERSION};
-use serde_json::{json, Value};
-
-fn fields(value: &Value) -> Vec<String> {
-    let mut keys: Vec<_> = value
-        .as_object()
-        .expect("contract object")
-        .keys()
-        .cloned()
-        .collect();
-    keys.sort();
-    keys
-}
+use orchard_core::CONTRACT_VERSION;
+use serde_json::json;
 
 fn main() {
-    let project = serde_json::to_value(seed_project()).expect("project value");
-    let analysis =
-        serde_json::to_value(analyze(&seed_project()).expect("analysis")).expect("analysis value");
     let output = json!({
         "contractVersion": CONTRACT_VERSION,
-        "projectFields": fields(&project),
-        "ideaFields": fields(&project["ideas"][0]),
-        "sourceFields": fields(&project["sources"][0]),
-        "historyFields": fields(&project["history"][0]),
-        "analysisFields": fields(&analysis),
-        "nodeFields": fields(&analysis["nodes"][0]),
-        "edgeFields": fields(&analysis["edges"][0]),
+        "interfaces": {
+            "Idea": {"id":"string","title":"string","body":"string","evidenceKind":"\"authored\" | \"observed\" | \"synthetic\" | \"inferred\"","sourceIds":"string[]","createdAt":"string","assumptions":"string[]"},
+            "Source": {"id":"string","label":"string","category":"string","url":"string","observedAt":"string","renewalCost":"number","contentHash":"string"},
+            "DecisionRecord": {"sequence":"number","action":"string","occurredAt":"string","commandHash":"string","commandJson":"string"},
+            "RevisionInfo": {"automergeChanges":"number","decisionRecords":"number","heads":"string[]"},
+            "Ancestry": {"parentIdeaId":"string","childIdeaId":"string"},
+            "Project": {"schema":"string","name":"string","updatedAt":"string","ideas":"Idea[]","sources":"Source[]","ancestry":"Ancestry[]","selectedIdeaId":"string","history":"DecisionRecord[]"},
+            "Family": {"id":"number","label":"string","ideaIds":"string[]","weightedShare":"number"},
+            "VisualNode": {"id":"string","label":"string","nodeType":"\"idea\" | \"source\" | \"category\"","family":"number | null","x":"number","y":"number","selected":"boolean"},
+            "VisualEdge": {"from":"string","to":"string","edgeType":"\"root\" | \"ancestry\" | \"renewal\"","highlighted":"boolean"},
+            "Analysis": {"contractVersion":"string","projectName":"string","baselineUniqueTitles":"number","semanticFamilies":"number","effectiveFamilies":"number","breadthRatio":"number","renewalRequired":"boolean","summary":"string","families":"Family[]","nodes":"VisualNode[]","edges":"VisualEdge[]","renewalPath":"string[]","renewalTarget":"string | null","renewalCost":"number | null","modelMse":"number","receipt":"string"},
+            "Bundle": {"project":"Project","analysis":"Analysis","snapshot":"string","revision":"RevisionInfo"}
+        }
     });
     println!(
         "{}",

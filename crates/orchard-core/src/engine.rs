@@ -5,8 +5,8 @@ use petgraph::{algo::is_cyclic_directed, graph::DiGraph};
 use ruvector_e_means::{fit, Config, Finalization};
 
 use crate::{
-    Analysis, Ancestry, DecisionRecord, EvidenceKind, Family, Idea, OrchardError, Project, Source,
-    VisualEdge, VisualNode, CONTRACT_VERSION,
+    Analysis, Ancestry, Command, DecisionRecord, EvidenceKind, Family, Idea, OrchardError, Project,
+    Source, VisualEdge, VisualNode, CONTRACT_VERSION,
 };
 
 pub const FEATURE_DIMENSIONS: usize = 32;
@@ -18,6 +18,7 @@ const MAX_SOURCES: usize = 48;
 const MAX_LINKS: usize = 128;
 
 pub fn seed_project() -> Project {
+    let seed_command = "{\"type\":\"seededWorkshop\",\"version\":1}";
     Project {
         schema: CONTRACT_VERSION.to_owned(),
         name: "Harbor Market launch".to_owned(),
@@ -74,7 +75,8 @@ pub fn seed_project() -> Project {
             sequence: 0,
             action: "seeded-workshop".to_owned(),
             occurred_at: "2026-12-06T18:00:00Z".to_owned(),
-            command_hash: blake3::hash(b"seeded-workshop-v1").to_hex().to_string(),
+            command_hash: blake3::hash(seed_command.as_bytes()).to_hex().to_string(),
+            command_json: seed_command.to_owned(),
         }],
     }
 }
@@ -148,9 +150,22 @@ pub fn validate(project: &Project) -> Result<(), OrchardError> {
         ));
     }
     for (index, record) in project.history.iter().enumerate() {
-        if record.sequence as usize != index || record.command_hash.len() != 64 {
+        let valid_hash = record.command_hash.len() == 64
+            && record
+                .command_hash
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        let computed_hash = blake3::hash(record.command_json.as_bytes())
+            .to_hex()
+            .to_string();
+        let canonical_action = canonical_history_action(&record.command_json)?;
+        if record.sequence as usize != index
+            || !valid_hash
+            || record.command_hash != computed_hash
+            || record.action != canonical_action
+        {
             return Err(OrchardError::Invalid(
-                "history sequence or command hash is invalid".to_owned(),
+                "history sequence or canonical command hash is invalid".to_owned(),
             ));
         }
         bounded("history action", &record.action, 1, 80)?;
@@ -242,6 +257,28 @@ pub fn validate(project: &Project) -> Result<(), OrchardError> {
     Ok(())
 }
 
+fn canonical_history_action(command_json: &str) -> Result<&'static str, OrchardError> {
+    if command_json == "{\"type\":\"seededWorkshop\",\"version\":1}" {
+        return Ok("seeded-workshop");
+    }
+    let command: Command = serde_json::from_str(command_json)
+        .map_err(|_| OrchardError::Invalid("history command JSON is invalid".to_owned()))?;
+    let canonical = serde_json::to_string(&command)
+        .map_err(|_| OrchardError::Invalid("history command JSON is invalid".to_owned()))?;
+    if canonical != command_json {
+        return Err(OrchardError::Invalid(
+            "history command JSON is not canonical".to_owned(),
+        ));
+    }
+    Ok(match command {
+        Command::PlantIdea { .. } => "plant-idea",
+        Command::AddSource { .. } => "add-source",
+        Command::ConnectAncestry { .. } => "connect-ancestry",
+        Command::SelectIdea { .. } => "select-idea",
+        Command::DeleteIdea { .. } => "delete-idea",
+    })
+}
+
 fn bounded(label: &str, value: &str, min: usize, max: usize) -> Result<(), OrchardError> {
     let length = value.len();
     if !(min..=max).contains(&length) || value.chars().any(char::is_control) {
@@ -266,11 +303,12 @@ fn valid_id(value: &str) -> Result<(), OrchardError> {
 
 pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
     validate(project)?;
-    let vectors: Vec<f32> = project
+    let idea_vectors: Vec<Vec<f32>> = project
         .ideas
         .iter()
-        .flat_map(|item| feature_vector(&format!("{} {}", item.title, item.body)))
+        .map(|item| feature_vector(&format!("{} {}", item.title, item.body)))
         .collect();
+    let vectors: Vec<f32> = idea_vectors.iter().flatten().copied().collect();
     let cluster_count = project.ideas.len().min(CLUSTER_CAP);
     let model = fit(
         &vectors,
@@ -311,7 +349,13 @@ pub fn analyze(project: &Project) -> Result<Analysis, OrchardError> {
         .sum::<f64>();
     // A semantic cluster cannot count as independent breadth when every member
     // descends from the same declared evidence reservoir.
-    let effective_families = entropy.exp().min(signature_counts.len() as f64);
+    let lexical_components = semantic_component_count(&idea_vectors) as f64;
+    let ancestry_roots = ancestry_root_count(project) as f64;
+    let effective_families = entropy
+        .exp()
+        .min(signature_counts.len() as f64)
+        .min(lexical_components)
+        .min(ancestry_roots);
     let semantic_families = weights.iter().filter(|weight| **weight > 0.0).count();
     let breadth_ratio = effective_families / semantic_families as f64;
     let renewal_required = breadth_ratio < RENEWAL_TRIGGER;
@@ -400,6 +444,55 @@ fn add_feature(vector: &mut [f32], token: &str, weight: f32) {
     let index = usize::from(bytes[0]) % vector.len();
     let sign = if bytes[1] & 1 == 0 { 1.0 } else { -1.0 };
     vector[index] += sign * weight;
+}
+
+fn semantic_component_count(vectors: &[Vec<f32>]) -> usize {
+    let mut parent: Vec<usize> = (0..vectors.len()).collect();
+    for left in 0..vectors.len() {
+        for right in (left + 1)..vectors.len() {
+            let similarity: f32 = vectors[left]
+                .iter()
+                .zip(&vectors[right])
+                .map(|(a, b)| a * b)
+                .sum();
+            if similarity >= 0.55 {
+                let left_root = find_root(&mut parent, left);
+                let right_root = find_root(&mut parent, right);
+                parent[right_root] = left_root;
+            }
+        }
+    }
+    (0..vectors.len())
+        .map(|index| find_root(&mut parent, index))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
+fn find_root(parent: &mut [usize], index: usize) -> usize {
+    if parent[index] != index {
+        parent[index] = find_root(parent, parent[index]);
+    }
+    parent[index]
+}
+
+fn ancestry_root_count(project: &Project) -> usize {
+    let parents: HashMap<&str, &str> = project
+        .ancestry
+        .iter()
+        .map(|link| (link.child_idea_id.as_str(), link.parent_idea_id.as_str()))
+        .collect();
+    project
+        .ideas
+        .iter()
+        .map(|idea| {
+            let mut current = idea.id.as_str();
+            while let Some(parent) = parents.get(current) {
+                current = parent;
+            }
+            current
+        })
+        .collect::<BTreeSet<_>>()
+        .len()
 }
 
 fn source_signature(item: &Idea) -> String {

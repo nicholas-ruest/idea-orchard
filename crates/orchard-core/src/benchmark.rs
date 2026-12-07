@@ -1,229 +1,552 @@
-//! Preregistered calibration and disjoint held-out fixtures.
+//! Explicit calibration and disjoint held-out benchmark fixtures.
 
 use crate::{analyze, seed_project, Ancestry, Project};
 use serde::Serialize;
 
-const CALIBRATION: [(&str, u64, bool, &str); 12] = [
-    (
-        "cal-broad-tide",
+const NONE: &[(usize, usize)] = &[];
+const CHAIN: &[(usize, usize)] = &[(0, 1), (1, 2), (2, 3), (3, 4)];
+const GRID: [f64; 5] = [0.65, 0.70, 0.75, 0.80, 0.85];
+
+#[derive(Clone)]
+struct Fixture {
+    id: &'static str,
+    seed: u64,
+    expected_collapse: bool,
+    content: [&'static str; 5],
+    source_assignments: [usize; 5],
+    ancestry: &'static [(usize, usize)],
+}
+
+macro_rules! fixture {
+    ($id:literal, $seed:literal, $expected:literal, [$a:literal,$b:literal,$c:literal,$d:literal,$e:literal], $sources:expr, $ancestry:expr) => {
+        Fixture {
+            id: $id,
+            seed: $seed,
+            expected_collapse: $expected,
+            content: [$a, $b, $c, $d, $e],
+            source_assignments: $sources,
+            ancestry: $ancestry,
+        }
+    };
+}
+
+const CALIBRATION: [Fixture; 12] = [
+    fixture!(
+        "cal-broad-01",
         1101,
         false,
-        "tide light|chef oral history|vendor skill exchange",
+        [
+            "tide light sculpture",
+            "chef oral history radio",
+            "vendor skill exchange",
+            "floating salt garden",
+            "lantern repair clinic"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "cal-broad-weather",
+    fixture!(
+        "cal-broad-02",
         1102,
         false,
-        "weather instrument|bread archive|boat repair",
+        [
+            "weather instrument room",
+            "bread archive table",
+            "boat repair lesson",
+            "fog cinema wall",
+            "seed lending shelf"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "cal-broad-sound",
+    fixture!(
+        "cal-broad-03",
         1103,
         false,
-        "dock soundscape|seed library|night navigation",
+        [
+            "dock sound census",
+            "night navigation class",
+            "rope weaving loom",
+            "recipe voicemail",
+            "mussel nursery"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "cal-broad-care",
+    fixture!(
+        "cal-broad-04",
         1104,
         false,
-        "childcare table|net mending|salt garden",
+        [
+            "childcare commons",
+            "net mending circle",
+            "storm letter archive",
+            "ferry classroom",
+            "sea glass kiln"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "cal-copy-map",
+    fixture!(
+        "cal-lexical-01",
         1201,
         true,
-        "harbor map|dock trail|market route",
+        [
+            "guided harbor tasting route sample one",
+            "guided harbor tasting route sample two",
+            "guided harbor tasting route sample three",
+            "guided harbor tasting route sample four",
+            "guided harbor tasting route sample five"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "cal-copy-pass",
+    fixture!(
+        "cal-lexical-02",
         1202,
         true,
-        "vendor pass|stall passport|maker stamp",
+        [
+            "vendor passport stamp market stop one",
+            "vendor passport stamp market stop two",
+            "vendor passport stamp market stop three",
+            "vendor passport stamp market stop four",
+            "vendor passport stamp market stop five"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "cal-copy-taste",
+    fixture!(
+        "cal-lexical-03",
         1203,
         true,
-        "tasting walk|sample route|flavor trail",
+        [
+            "chef broadcast ingredient story channel one",
+            "chef broadcast ingredient story channel two",
+            "chef broadcast ingredient story channel three",
+            "chef broadcast ingredient story channel four",
+            "chef broadcast ingredient story channel five"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "cal-copy-radio",
+    fixture!(
+        "cal-lexical-04",
         1204,
         true,
-        "chef radio|cook broadcast|food station",
+        [
+            "dock walk collect flavor token one",
+            "dock walk collect flavor token two",
+            "dock walk collect flavor token three",
+            "dock walk collect flavor token four",
+            "dock walk collect flavor token five"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "cal-lineage-map",
+    fixture!(
+        "cal-lineage-01",
         1301,
         true,
-        "map child one|map child two|map child three",
+        [
+            "tide chandelier",
+            "cook memory radio",
+            "maker barter",
+            "salt garden",
+            "lantern clinic"
+        ],
+        [0, 1, 2, 3, 0],
+        CHAIN
     ),
-    (
-        "cal-lineage-pass",
+    fixture!(
+        "cal-lineage-02",
         1302,
         true,
-        "pass child one|pass child two|pass child three",
+        [
+            "weather wall",
+            "bread ledger",
+            "boat lesson",
+            "fog film",
+            "seed shelf"
+        ],
+        [0, 1, 2, 3, 1],
+        CHAIN
     ),
-    (
-        "cal-lineage-story",
+    fixture!(
+        "cal-lineage-03",
         1303,
         true,
-        "story child one|story child two|story child three",
+        [
+            "sound census",
+            "night compass",
+            "rope loom",
+            "recipe phone",
+            "mussel bed"
+        ],
+        [0, 1, 2, 3, 2],
+        CHAIN
     ),
-    (
-        "cal-lineage-table",
+    fixture!(
+        "cal-lineage-04",
         1304,
         true,
-        "table child one|table child two|table child three",
+        [
+            "care table",
+            "net circle",
+            "storm letters",
+            "ferry class",
+            "glass kiln"
+        ],
+        [0, 1, 2, 3, 3],
+        CHAIN
     ),
 ];
 
-const HELD_OUT: [(&str, u64, bool, &str); 24] = [
-    (
-        "eval-broad-lantern",
+const HELD_OUT: [Fixture; 24] = [
+    fixture!(
+        "eval-broad-01",
         2101,
         false,
-        "lantern repair|tide choreography|recipe voicemail",
+        [
+            "moon lantern repair",
+            "tidal dance score",
+            "grandmother recipe phone",
+            "oyster shell concrete",
+            "harbor sign language"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "eval-broad-ferry",
+    fixture!(
+        "eval-broad-02",
         2102,
         false,
-        "ferry classroom|mussel nursery|weather letters",
+        [
+            "ferry science class",
+            "mussel nursery map",
+            "weather letter press",
+            "rope instrument",
+            "night bread window"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "eval-broad-loom",
+    fixture!(
+        "eval-broad-03",
         2103,
         false,
-        "rope loom|fog cinema|kitchen commons",
+        [
+            "sail patch studio",
+            "fish population census",
+            "dock lullaby choir",
+            "tool lending cart",
+            "floating herb bed"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "eval-broad-bell",
+    fixture!(
+        "eval-broad-04",
         2104,
         false,
-        "harbor bell|soil exchange|memory booth",
+        [
+            "storm archive booth",
+            "chef relay race",
+            "sea glass mosaic",
+            "boat health clinic",
+            "market childcare"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "eval-broad-sail",
+    fixture!(
+        "eval-broad-05",
         2105,
         false,
-        "sail patch|fish census|night bakery",
+        [
+            "fog projection room",
+            "seed exchange drawer",
+            "net weaving lesson",
+            "oral history radio",
+            "tide clock"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "eval-broad-ink",
+    fixture!(
+        "eval-broad-06",
         2106,
         false,
-        "squid ink|dock dance|tool lending",
+        [
+            "squid ink press",
+            "dock dance floor",
+            "producer skill swap",
+            "salt crystal garden",
+            "ferry poetry"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "eval-broad-storm",
+    fixture!(
+        "eval-broad-07",
         2107,
         false,
-        "storm archive|chef relay|floating garden",
+        [
+            "harbor bell score",
+            "soil testing bar",
+            "memory repair desk",
+            "weather kite lab",
+            "bread fermentation archive"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "eval-broad-glass",
+    fixture!(
+        "eval-broad-08",
         2108,
         false,
-        "sea glass|market lullaby|boat clinic",
+        [
+            "boat shadow theater",
+            "shell acoustics room",
+            "market legal clinic",
+            "night navigation walk",
+            "community freezer"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "eval-copy-one",
+    fixture!(
+        "eval-lexical-01",
         2201,
         true,
-        "quay quest|dock journey|harbor trail",
+        [
+            "guided quay tasting journey sample one",
+            "guided quay tasting journey sample two",
+            "guided quay tasting journey sample three",
+            "guided quay tasting journey sample four",
+            "guided quay tasting journey sample five"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "eval-copy-two",
+    fixture!(
+        "eval-lexical-02",
         2202,
         true,
-        "stamp card|maker passport|vendor pass",
+        [
+            "maker passport reward stamp stop one",
+            "maker passport reward stamp stop two",
+            "maker passport reward stamp stop three",
+            "maker passport reward stamp stop four",
+            "maker passport reward stamp stop five"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "eval-copy-three",
+    fixture!(
+        "eval-lexical-03",
         2203,
         true,
-        "bite route|taste walk|sample trail",
+        [
+            "cook radio ingredient memory episode one",
+            "cook radio ingredient memory episode two",
+            "cook radio ingredient memory episode three",
+            "cook radio ingredient memory episode four",
+            "cook radio ingredient memory episode five"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "eval-copy-four",
+    fixture!(
+        "eval-lexical-04",
         2204,
         true,
-        "cook radio|chef broadcast|kitchen station",
+        [
+            "market trail collect flavor card one",
+            "market trail collect flavor card two",
+            "market trail collect flavor card three",
+            "market trail collect flavor card four",
+            "market trail collect flavor card five"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "eval-copy-five",
+    fixture!(
+        "eval-lexical-05",
         2205,
         true,
-        "market map|stall route|vendor trail",
+        [
+            "harbor map unlock tasting point one",
+            "harbor map unlock tasting point two",
+            "harbor map unlock tasting point three",
+            "harbor map unlock tasting point four",
+            "harbor map unlock tasting point five"
+        ],
+        [0, 1, 2, 3, 0],
+        NONE
     ),
-    (
-        "eval-copy-six",
+    fixture!(
+        "eval-lexical-06",
         2206,
         true,
-        "token book|stamp booklet|reward passport",
+        [
+            "vendor token booklet reward visit one",
+            "vendor token booklet reward visit two",
+            "vendor token booklet reward visit three",
+            "vendor token booklet reward visit four",
+            "vendor token booklet reward visit five"
+        ],
+        [0, 1, 2, 3, 1],
+        NONE
     ),
-    (
-        "eval-copy-seven",
+    fixture!(
+        "eval-lexical-07",
         2207,
         true,
-        "flavor path|sample map|tasting route",
+        [
+            "chef signal live food story one",
+            "chef signal live food story two",
+            "chef signal live food story three",
+            "chef signal live food story four",
+            "chef signal live food story five"
+        ],
+        [0, 1, 2, 3, 2],
+        NONE
     ),
-    (
-        "eval-copy-eight",
+    fixture!(
+        "eval-lexical-08",
         2208,
         true,
-        "food signal|cook channel|chef radio",
+        [
+            "dock route gather sample badge one",
+            "dock route gather sample badge two",
+            "dock route gather sample badge three",
+            "dock route gather sample badge four",
+            "dock route gather sample badge five"
+        ],
+        [0, 1, 2, 3, 3],
+        NONE
     ),
-    (
-        "eval-lineage-one",
+    fixture!(
+        "eval-lineage-01",
         2301,
         true,
-        "route branch a|route branch b|route branch c",
+        [
+            "moon lantern",
+            "tidal dance",
+            "recipe phone",
+            "shell concrete",
+            "sign language"
+        ],
+        [0, 1, 2, 3, 0],
+        CHAIN
     ),
-    (
-        "eval-lineage-two",
+    fixture!(
+        "eval-lineage-02",
         2302,
         true,
-        "pass branch a|pass branch b|pass branch c",
+        [
+            "ferry science",
+            "mussel nursery",
+            "letter press",
+            "rope instrument",
+            "night bread"
+        ],
+        [0, 1, 2, 3, 1],
+        CHAIN
     ),
-    (
-        "eval-lineage-three",
+    fixture!(
+        "eval-lineage-03",
         2303,
         true,
-        "radio branch a|radio branch b|radio branch c",
+        [
+            "sail studio",
+            "fish census",
+            "dock choir",
+            "tool cart",
+            "herb bed"
+        ],
+        [0, 1, 2, 3, 2],
+        CHAIN
     ),
-    (
-        "eval-lineage-four",
+    fixture!(
+        "eval-lineage-04",
         2304,
         true,
-        "table branch a|table branch b|table branch c",
+        [
+            "storm booth",
+            "chef race",
+            "glass mosaic",
+            "boat clinic",
+            "childcare table"
+        ],
+        [0, 1, 2, 3, 3],
+        CHAIN
     ),
-    (
-        "eval-lineage-five",
+    fixture!(
+        "eval-lineage-05",
         2305,
         true,
-        "walk branch a|walk branch b|walk branch c",
+        [
+            "fog room",
+            "seed drawer",
+            "net lesson",
+            "history radio",
+            "tide clock"
+        ],
+        [0, 1, 2, 3, 0],
+        CHAIN
     ),
-    (
-        "eval-lineage-six",
+    fixture!(
+        "eval-lineage-06",
         2306,
         true,
-        "map branch a|map branch b|map branch c",
+        [
+            "ink press",
+            "dock dance",
+            "skill swap",
+            "salt garden",
+            "ferry poem"
+        ],
+        [0, 1, 2, 3, 1],
+        CHAIN
     ),
-    (
-        "eval-lineage-seven",
+    fixture!(
+        "eval-lineage-07",
         2307,
         true,
-        "story branch a|story branch b|story branch c",
+        [
+            "bell score",
+            "soil bar",
+            "repair desk",
+            "kite lab",
+            "bread archive"
+        ],
+        [0, 1, 2, 3, 2],
+        CHAIN
     ),
-    (
-        "eval-lineage-eight",
+    fixture!(
+        "eval-lineage-08",
         2308,
         true,
-        "trail branch a|trail branch b|trail branch c",
+        [
+            "shadow theater",
+            "acoustic room",
+            "legal clinic",
+            "navigation walk",
+            "community freezer"
+        ],
+        [0, 1, 2, 3, 3],
+        CHAIN
     ),
 ];
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GridResult {
+    threshold: f64,
+    candidate_f1: f64,
+    broad_false_positive_rate: f64,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -233,7 +556,8 @@ pub struct BenchmarkReport {
     pub feature_dimensions: usize,
     pub cluster_cap: usize,
     pub model_seed: u64,
-    pub renewal_trigger: f64,
+    pub selected_threshold: f64,
+    pub threshold_grid: Vec<GridResult>,
     pub fixtures: Vec<FixtureEvidence>,
     pub baseline_f1: f64,
     pub candidate_f1: f64,
@@ -249,6 +573,10 @@ pub struct FixtureEvidence {
     pub seed: u64,
     pub expected_collapse: bool,
     pub content_digest: String,
+    pub source_assignments: [usize; 5],
+    pub ancestry: &'static [(usize, usize)],
+    pub breadth_ratio: f64,
+    pub predicted_collapse: bool,
 }
 
 #[derive(Default)]
@@ -277,88 +605,162 @@ impl Counts {
 }
 
 pub fn calibration_report() -> BenchmarkReport {
-    evaluate("calibration-v1", &CALIBRATION)
-}
-pub fn held_out_report() -> BenchmarkReport {
-    evaluate("held-out-v1", &HELD_OUT)
+    let scores: Vec<_> = CALIBRATION
+        .iter()
+        .map(|fixture| {
+            (
+                fixture,
+                analyze(&build_project(fixture))
+                    .expect("calibration fixture")
+                    .breadth_ratio,
+            )
+        })
+        .collect();
+    let threshold_grid: Vec<_> = GRID
+        .iter()
+        .map(|threshold| grid_result(&scores, *threshold))
+        .collect();
+    let selected = threshold_grid
+        .iter()
+        .max_by(|left, right| {
+            left.candidate_f1
+                .total_cmp(&right.candidate_f1)
+                .then_with(|| {
+                    right
+                        .broad_false_positive_rate
+                        .total_cmp(&left.broad_false_positive_rate)
+                })
+                .then_with(|| {
+                    (right.threshold - 0.8)
+                        .abs()
+                        .total_cmp(&(left.threshold - 0.8).abs())
+                })
+        })
+        .expect("grid")
+        .threshold;
+    assert!(
+        (selected - crate::engine::RENEWAL_TRIGGER).abs() < f64::EPSILON,
+        "calibration must freeze the compiled threshold"
+    );
+    report("calibration-v2", &CALIBRATION, selected, threshold_grid)
 }
 
-fn evaluate(
+pub fn held_out_report() -> BenchmarkReport {
+    report(
+        "held-out-v2",
+        &HELD_OUT,
+        crate::engine::RENEWAL_TRIGGER,
+        Vec::new(),
+    )
+}
+
+fn grid_result(scores: &[(&Fixture, f64)], threshold: f64) -> GridResult {
+    let mut counts = Counts::default();
+    let mut broad = 0;
+    let mut fp = 0;
+    for (fixture, ratio) in scores {
+        let predicted = *ratio < threshold;
+        counts.record(fixture.expected_collapse, predicted);
+        if !fixture.expected_collapse {
+            broad += 1;
+            fp += usize::from(predicted);
+        }
+    }
+    GridResult {
+        threshold,
+        candidate_f1: counts.f1(),
+        broad_false_positive_rate: fp as f64 / broad as f64,
+    }
+}
+
+fn report(
     name: &'static str,
-    fixtures: &[(&'static str, u64, bool, &'static str)],
+    fixtures: &'static [Fixture],
+    threshold: f64,
+    threshold_grid: Vec<GridResult>,
 ) -> BenchmarkReport {
     let mut baseline = Counts::default();
     let mut candidate = Counts::default();
     let mut broad = 0;
-    let mut broad_fp = 0;
+    let mut fp = 0;
     let mut evidence = Vec::new();
-    for &(id, seed, expected, content) in fixtures {
-        let analysis = analyze(&fixture(id, seed, expected, content)).expect("benchmark fixture");
-        baseline.record(expected, analysis.baseline_unique_titles < 2);
-        candidate.record(expected, analysis.renewal_required);
-        if !expected {
+    for fixture in fixtures {
+        let project = build_project(fixture);
+        let analysis = analyze(&project).expect("benchmark fixture");
+        let predicted = analysis.breadth_ratio < threshold;
+        baseline.record(
+            fixture.expected_collapse,
+            analysis.baseline_unique_titles < 2,
+        );
+        candidate.record(fixture.expected_collapse, predicted);
+        if !fixture.expected_collapse {
             broad += 1;
-            broad_fp += usize::from(analysis.renewal_required);
+            fp += usize::from(predicted);
         }
+        let content = serde_json::to_vec(&project).expect("fixture json");
         evidence.push(FixtureEvidence {
-            id,
-            seed,
-            expected_collapse: expected,
-            content_digest: blake3::hash(content.as_bytes()).to_hex().to_string(),
+            id: fixture.id,
+            seed: fixture.seed,
+            expected_collapse: fixture.expected_collapse,
+            content_digest: blake3::hash(&content).to_hex().to_string(),
+            source_assignments: fixture.source_assignments,
+            ancestry: fixture.ancestry,
+            breadth_ratio: analysis.breadth_ratio,
+            predicted_collapse: predicted,
         });
     }
     let baseline_f1 = baseline.f1();
     let candidate_f1 = candidate.f1();
-    let false_positive_rate = broad_fp as f64 / broad as f64;
-    let passed =
-        candidate_f1 >= 0.85 && candidate_f1 - baseline_f1 >= 0.25 && false_positive_rate <= 0.10;
+    let fpr = fp as f64 / broad as f64;
+    let passed = candidate_f1 >= 0.85 && candidate_f1 - baseline_f1 >= 0.25 && fpr <= 0.10;
     BenchmarkReport {
         fixture_set: name,
         cases: fixtures.len(),
         feature_dimensions: crate::engine::FEATURE_DIMENSIONS,
         cluster_cap: crate::engine::CLUSTER_CAP,
         model_seed: crate::engine::MODEL_SEED,
-        renewal_trigger: crate::engine::RENEWAL_TRIGGER,
+        selected_threshold: threshold,
+        threshold_grid,
         fixtures: evidence,
         baseline_f1,
         candidate_f1,
         f1_gain: candidate_f1 - baseline_f1,
-        broad_false_positive_rate: false_positive_rate,
+        broad_false_positive_rate: fpr,
         threshold_passed: passed,
     }
 }
 
-fn fixture(id: &str, seed: u64, collapse: bool, content: &str) -> Project {
+fn build_project(fixture: &Fixture) -> Project {
     let mut project = seed_project();
-    project.name = id.to_owned();
-    project.ideas.truncate(3);
-    project.sources.truncate(3);
+    project.name = fixture.id.to_owned();
     project.ancestry.clear();
     project.selected_idea_id = project.ideas[0].id.clone();
-    let labels: Vec<_> = content.split('|').collect();
     for (index, idea) in project.ideas.iter_mut().enumerate() {
-        idea.title = format!("{} {seed}", labels[index]);
-        idea.body = format!(
-            "Explicit fixture {id} seed {seed} variant {index}: {}.",
-            labels[index]
-        );
-        idea.source_ids = if collapse {
-            vec![project.sources[0].id.clone()]
-        } else {
-            vec![project.sources[index].id.clone()]
-        };
+        idea.title = fixture.content[index].to_owned();
+        idea.body = format!("{}. {}.", fixture.content[index], fixture.content[index]);
+        idea.source_ids = vec![project.sources[fixture.source_assignments[index]]
+            .id
+            .clone()];
     }
-    if id.contains("lineage") {
-        project.ancestry = vec![
-            Ancestry {
-                parent_idea_id: project.ideas[0].id.clone(),
-                child_idea_id: project.ideas[1].id.clone(),
-            },
-            Ancestry {
-                parent_idea_id: project.ideas[1].id.clone(),
-                child_idea_id: project.ideas[2].id.clone(),
-            },
-        ];
-    }
+    project.ancestry = fixture
+        .ancestry
+        .iter()
+        .map(|(parent, child)| Ancestry {
+            parent_idea_id: project.ideas[*parent].id.clone(),
+            child_idea_id: project.ideas[*child].id.clone(),
+        })
+        .collect();
     project
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn fixture_generation_is_independent_of_expected_label() {
+        let original = CALIBRATION[4].clone();
+        let mut flipped = original.clone();
+        flipped.expected_collapse = !flipped.expected_collapse;
+        assert_eq!(build_project(&original), build_project(&flipped));
+    }
 }

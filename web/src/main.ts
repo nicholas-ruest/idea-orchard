@@ -19,11 +19,31 @@ async function start(): Promise<void> {
     await init();
     if (contract_version() !== CONTRACT_VERSION) throw new Error("Rust/TypeScript contract drift detected.");
     const stored = localStorage.getItem(STORAGE_KEY);
-    bundle = parseBundle(stored === null ? seed_bundle() : restore_bundle(stored));
+    if (stored === null) {
+      renderEmpty();
+      return;
+    }
+    bundle = parseBundle(restore_bundle(stored));
     persistAndRender();
   } catch (error: unknown) {
     renderFatal(error);
   }
+}
+
+function renderEmpty(): void {
+  app.replaceChildren();
+  const main = element("main", "empty-state");
+  main.id = "main";
+  const eyebrow = element("p", "eyebrow");
+  eyebrow.textContent = "No orchard yet";
+  const heading = document.createElement("h1");
+  heading.textContent = "Start with a guided Harbor Market workshop.";
+  const text = document.createElement("p");
+  text.textContent = "Your browser has no saved project. Explore the seeded sample locally, then replace it with your own evidence roots and ideas.";
+  const action = actionButton("Start seeded sample", resetSeed);
+  action.className = "primary-button";
+  main.append(eyebrow, heading, text, action);
+  app.append(main);
 }
 
 function parseBundle(value: string): Bundle {
@@ -279,7 +299,7 @@ function provenance(value: Bundle): HTMLElement {
   const heading = document.createElement("h2");
   heading.textContent = "Local receipt";
   const text = document.createElement("p");
-  text.textContent = "This BLAKE3 identity binds the accepted project and its measured canopy. Nothing leaves this browser.";
+  text.textContent = `This BLAKE3 identity binds the accepted project and its measured canopy. Automerge retains ${value.revision.automergeChanges} changes across ${value.revision.decisionRecords} decisions. Nothing leaves this browser.`;
   const code = document.createElement("code");
   code.textContent = value.analysis.receipt;
   const sourceHashes = document.createElement("details");

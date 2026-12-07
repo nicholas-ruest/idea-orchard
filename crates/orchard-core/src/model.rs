@@ -33,6 +33,15 @@ pub struct DecisionRecord {
     pub action: String,
     pub occurred_at: String,
     pub command_hash: String,
+    pub command_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RevisionInfo {
+    pub automerge_changes: usize,
+    pub decision_records: usize,
+    pub heads: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -160,4 +169,5 @@ pub struct MutationResult {
     pub project: Project,
     pub analysis: Analysis,
     pub snapshot: String,
+    pub revision: RevisionInfo,
 }

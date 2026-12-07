@@ -85,7 +85,10 @@ textarea { resize: vertical; }
 .history { display: grid; gap: 6px; margin-top: 16px; color: var(--muted); }
 footer { padding: 32px 0 0; color: var(--muted); text-align: center; font-size: .82rem; }
 .error-banner { position: sticky; top: 10px; z-index: 20; margin: 10px auto; max-width: 800px; padding: 14px 18px; border-radius: 12px; color: #651f15; background: #ffd8ce; box-shadow: 0 10px 30px rgba(80,20,10,.15); }
-.fatal, .loading-shell { max-width: 680px; margin: 15vh auto; padding: 36px; }
+.fatal, .loading-shell, .empty-state { max-width: 680px; margin: 15vh auto; padding: 36px; }
+.empty-state { border: 1px solid var(--line); border-radius: 26px; background: var(--paper); }
+.empty-state h1 { font: 600 clamp(2.4rem, 6vw, 4.8rem)/1 Fraunces, serif; }
+.empty-state p:not(.eyebrow) { color: var(--muted); line-height: 1.6; }
 
 @media (max-width: 900px) {
   .shell { padding-inline: 16px; }
