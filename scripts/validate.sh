@@ -23,7 +23,11 @@ cargo clippy -p orchard-core -p orchard-wasm --all-targets --all-features --no-d
 cargo test --workspace --all-features
 cargo build --workspace --all-features --release
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude bmssp-rust --all-features --no-deps
-cargo package --workspace
+# Package verification uses an isolated target because Cargo's temporary local
+# registry is keyed by package name/version. Reusing target/package across
+# same-version commits can otherwise verify a stale internal workspace crate.
+package_target="$(mktemp -d "${TMPDIR:-/tmp}/idea-orchard-package.XXXXXX")"
+CARGO_TARGET_DIR="$package_target" cargo package --workspace
 if rg -n '\bunsafe\s*\{' crates --glob '*.rs'; then
   echo "forbidden unsafe block found" >&2
   exit 1
