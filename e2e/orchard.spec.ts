@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 
+const browserProblems = new WeakMap<object, string[]>();
+
 test.beforeEach(async ({ page }, testInfo) => {
+  const problems: string[] = [];
+  browserProblems.set(page, problems);
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") {
+      problems.push(`console.${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   if (testInfo.title.includes("loading state")) {
     await page.route("**/*.wasm", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -11,6 +21,10 @@ test.beforeEach(async ({ page }, testInfo) => {
   if (testInfo.title.includes("loading state") || testInfo.title.includes("empty customer state")) return;
   await page.getByRole("button", { name: "Start seeded sample" }).click();
   await page.getByRole("button", { name: "Start fresh" }).click();
+});
+
+test.afterEach(async ({ page }) => {
+  expect(browserProblems.get(page) ?? []).toEqual([]);
 });
 
 test("loading state is explicit and busy", async ({ page }) => {
@@ -51,6 +65,20 @@ test("adversarial import preserves the last accepted snapshot", async ({ page })
   const after = await page.evaluate(() => localStorage.getItem("idea-orchard.snapshot.v1"));
   expect(after).toBe(before);
   await expect(page.getByText("Harbor Market launch").or(page.getByText(/Idea Orchard/)).first()).toBeVisible();
+});
+
+test("oversized import is rejected before replacing accepted state", async ({ page }) => {
+  const before = await page.evaluate(() => localStorage.getItem("idea-orchard.snapshot.v1"));
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "oversized.orchard",
+    mimeType: "application/vnd.idea-orchard.snapshot",
+    buffer: Buffer.alloc(1_048_577, 0x61),
+  });
+  await expect(page.getByRole("alert")).toHaveText("Import is larger than 1 MiB.");
+  const after = await page.evaluate(() => localStorage.getItem("idea-orchard.snapshot.v1"));
+  expect(after).toBe(before);
+  await expect(page.getByRole("heading", { name: /five ideas are really one/i })).toBeVisible();
+  await expect(page.locator(".idea-list .idea-chip")).toHaveCount(5);
 });
 
 test("restart restores the accepted orchard", async ({ page }) => {

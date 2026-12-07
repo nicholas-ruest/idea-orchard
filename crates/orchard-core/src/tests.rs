@@ -64,6 +64,7 @@ fn ruvector_rejects_bad_dimensions() {
         ..Config::default()
     };
     assert!(fit(&[0.0, 1.0, 2.0], 2, &config).is_err());
+    assert!(fit(&[0.0, f32::NAN], 2, &config).is_err());
 }
 
 #[test]
@@ -149,6 +150,38 @@ fn renewal_route_crosses_multiple_typed_topology_nodes() {
         .iter()
         .any(|node| node.starts_with("category:")));
     assert!(analysis.renewal_cost.is_some());
+}
+
+#[test]
+fn renewal_route_abstains_when_every_reservoir_is_used_then_recovers() {
+    let mut project = seed_project();
+    let every_source = project
+        .sources
+        .iter()
+        .map(|source| source.id.clone())
+        .collect::<Vec<_>>();
+    let selected = project
+        .ideas
+        .iter_mut()
+        .find(|idea| idea.id == project.selected_idea_id)
+        .expect("selected idea");
+    selected.source_ids = every_source;
+
+    let abstained = analyze(&project).expect("all reservoirs used");
+    assert!(abstained.renewal_path.is_empty());
+    assert!(abstained.renewal_target.is_none());
+    assert!(abstained.renewal_cost.is_none());
+
+    project
+        .ideas
+        .iter_mut()
+        .find(|idea| idea.id == project.selected_idea_id)
+        .expect("selected idea")
+        .source_ids = vec![project.sources[0].id.clone()];
+    let recovered = analyze(&project).expect("route recovered");
+    assert!(recovered.renewal_path.len() >= 4);
+    assert!(recovered.renewal_target.is_some());
+    assert!(recovered.renewal_cost.is_some());
 }
 
 #[test]

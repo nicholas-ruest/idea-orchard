@@ -756,11 +756,56 @@ fn build_project(fixture: &Fixture) -> Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
     #[test]
     fn fixture_generation_is_independent_of_expected_label() {
         let original = CALIBRATION[4].clone();
         let mut flipped = original.clone();
         flipped.expected_collapse = !flipped.expected_collapse;
         assert_eq!(build_project(&original), build_project(&flipped));
+    }
+
+    #[test]
+    fn benchmark_evidence_is_deterministic_and_fixture_sets_are_disjoint() {
+        let first_calibration = calibration_report();
+        let second_calibration = calibration_report();
+        let first_held_out = held_out_report();
+        let second_held_out = held_out_report();
+
+        assert_eq!(
+            serde_json::to_value(&first_calibration).expect("calibration json"),
+            serde_json::to_value(&second_calibration).expect("calibration replay")
+        );
+        assert_eq!(
+            serde_json::to_value(&first_held_out).expect("held-out json"),
+            serde_json::to_value(&second_held_out).expect("held-out replay")
+        );
+        assert!(first_calibration.threshold_passed);
+        assert!(first_held_out.threshold_passed);
+
+        let calibration_ids = first_calibration
+            .fixtures
+            .iter()
+            .map(|fixture| fixture.id)
+            .collect::<BTreeSet<_>>();
+        let held_out_ids = first_held_out
+            .fixtures
+            .iter()
+            .map(|fixture| fixture.id)
+            .collect::<BTreeSet<_>>();
+        assert!(calibration_ids.is_disjoint(&held_out_ids));
+
+        let calibration_digests = first_calibration
+            .fixtures
+            .iter()
+            .map(|fixture| fixture.content_digest.as_str())
+            .collect::<BTreeSet<_>>();
+        let held_out_digests = first_held_out
+            .fixtures
+            .iter()
+            .map(|fixture| fixture.content_digest.as_str())
+            .collect::<BTreeSet<_>>();
+        assert!(calibration_digests.is_disjoint(&held_out_digests));
     }
 }
